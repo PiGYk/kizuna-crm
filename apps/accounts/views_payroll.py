@@ -30,11 +30,12 @@ def _day_slots(day_shifts):
     «Асистент» — будь-хто, крім лікаря: у Kizuna асистентка Софія має роль
     адміністратора, і фільтр за роллю assistant її б не побачив. «Решта» — це
     рідкісний другий лікар чи третій асистент: їх показуємо, але панель їх
-    не чіпає, щоб збереження не стирало людей мовчки.
+    не чіпає, щоб збереження не стирало людей мовчки. Лікар — роль «Лікар» або
+    галочка «У графіку роботи — лікар» (власниця-адміністратор, 30.11).
     """
-    doctor = next((s for s in day_shifts if s.user.role == 'doctor'), None)
+    doctor = next((s for s in day_shifts if s.user.is_shift_doctor()), None)
     rest = [s for s in day_shifts if s is not doctor]
-    assistants = [s for s in rest if s.user.role != 'doctor'][:2]
+    assistants = [s for s in rest if not s.user.is_shift_doctor()][:2]
     others = [s for s in rest if s not in assistants]
     return doctor, assistants, others
 
@@ -87,7 +88,7 @@ def _shift_pickers(org):
     for u in people:
         item = {'id': u.pk, 'label': _staff_label(u), 'full': u.get_full_name() or u.username,
                 'color': color_of(u), 'recent': u.recent}
-        (doctors if u.role == 'doctor' else assistants).append(item)
+        (doctors if u.is_shift_doctor() else assistants).append(item)
     return doctors, assistants
 
 

@@ -63,8 +63,19 @@ class User(AbstractUser):
         help_text='Показувати серед лікарів і виконавців у прийомах, розкладі й стаціонарі',
     )
 
+    # Kizuna 30.11: власниця — адміністратор (права), а на зміні працює лікарем. Роль тягне
+    # права доступу, тому лікаря в графіку роботи позначає окрема галочка, а не роль.
+    shift_doctor = models.BooleanField(
+        'У графіку роботи — лікар', default=False,
+        help_text='Ставити лікарем у графіку змін, навіть якщо роль інша (напр. власник-адміністратор)',
+    )
+
     def is_admin(self):
         return self.role == self.Role.ADMIN
+
+    def is_shift_doctor(self):
+        """Лікар у графіку роботи: роль «Лікар» або галочка «У графіку роботи — лікар»."""
+        return self.role == self.Role.DOCTOR or self.shift_doctor
 
     @classmethod
     def practitioners(cls, org, keep=None, roles=('admin', 'doctor')):

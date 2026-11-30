@@ -124,7 +124,7 @@ class ClinicRegistrationForm(forms.Form):
 class UserCreateForm(UserCreationForm):
     class Meta:
         model = User
-        fields = ('username', 'first_name', 'last_name', 'email', 'role', 'takes_visits', 'is_active',
+        fields = ('username', 'first_name', 'last_name', 'email', 'role', 'takes_visits', 'shift_doctor', 'is_active',
                   'salary_type', 'salary_fixed', 'salary_percent', 'salary_per_shift', 'salary_hourly')
 
     def __init__(self, *args, **kwargs):
@@ -142,7 +142,7 @@ class UserCreateForm(UserCreationForm):
 class UserUpdateForm(forms.ModelForm):
     class Meta:
         model = User
-        fields = ('username', 'first_name', 'last_name', 'email', 'role', 'takes_visits', 'is_active',
+        fields = ('username', 'first_name', 'last_name', 'email', 'role', 'takes_visits', 'shift_doctor', 'is_active',
                   'salary_type', 'salary_fixed', 'salary_percent', 'salary_per_shift', 'salary_hourly')
 
     def __init__(self, *args, **kwargs):
