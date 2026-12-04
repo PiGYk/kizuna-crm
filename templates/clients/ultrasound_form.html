@@ -181,7 +181,7 @@
         {% endfor %}
       </div>
       {% endif %}{% endwith %}{% endif %}
-      <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-400 px-4 text-sm text-brand-dark transition hover:border-brand-gold hover:bg-gray-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-gold">
+      <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-400 px-4 text-sm text-brand-dark transition [@media(hover:hover)]:hover:border-brand-gold [@media(hover:hover)]:hover:bg-gray-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-gold">
         <input type="file" name="foto" id="uzd-foto" accept="image/*" multiple class="sr-only">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         Додати фото
@@ -257,7 +257,7 @@
         var x = document.createElement('button');
         x.type = 'button';
         x.setAttribute('aria-label', 'Прибрати ' + f.name);
-        x.className = 'absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/40 hover:bg-black/80 lg:h-8 lg:w-8';
+        x.className = 'absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/40 [@media(hover:hover)]:hover:bg-black/80 lg:h-8 lg:w-8';
         x.innerHTML = '<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         x.addEventListener('click', function () { vybrani.splice(i, 1); pokazaty(); });
         d.appendChild(x);
