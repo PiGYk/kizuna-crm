@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load clinic_html %}<!DOCTYPE html>
 <html lang="uk">
 <head>
   <meta charset="UTF-8">
@@ -106,7 +106,7 @@
 <div class="section">
   <div class="section-label">{% firstof clinic.visit_labels.complaint "Скарги / Анамнез" %}</div>
   {% if visit.complaint %}
-    <div class="section-body">{{ visit.complaint|safe }}</div>
+    <div class="section-body">{{ visit.complaint|rich }}</div>
   {% else %}
     <div class="section-empty">не вказано</div>
   {% endif %}
@@ -116,7 +116,7 @@
 <div class="section">
   <div class="section-label">{% firstof clinic.visit_labels.exam "Клінічний огляд" %}</div>
   {% if visit.exam %}
-    <div class="section-body">{{ visit.exam|safe }}</div>
+    <div class="section-body">{{ visit.exam|rich }}</div>
   {% else %}
     <div class="section-empty">не вказано</div>
   {% endif %}
@@ -126,7 +126,7 @@
 <div class="section">
   <div class="section-label">{% firstof clinic.visit_labels.diagnosis "Діагноз" %}</div>
   {% if visit.diagnosis %}
-    <div class="section-body">{{ visit.diagnosis|safe }}</div>
+    <div class="section-body">{{ visit.diagnosis|rich }}</div>
   {% else %}
     <div class="section-empty">не вказано</div>
   {% endif %}
@@ -135,7 +135,7 @@
 <div class="section">
   <div class="section-label">{% firstof clinic.visit_labels.treatment "Лікування / Призначення" %}</div>
   {% if visit.treatment %}
-    <div class="section-body">{{ visit.treatment|safe }}</div>
+    <div class="section-body">{{ visit.treatment|rich }}</div>
   {% else %}
     <div class="section-empty">не вказано</div>
   {% endif %}
@@ -144,7 +144,7 @@
 {% if visit.notes %}
 <div class="section">
   <div class="section-label">{% firstof clinic.visit_labels.notes "Нотатки" %}</div>
-  <div class="section-body">{{ visit.notes|safe }}</div>
+  <div class="section-body">{{ visit.notes|rich }}</div>
 </div>
 {% endif %}
 
