@@ -6,7 +6,7 @@
   /* Дата й сайт — внизу КОЖНОЇ сторінки: зі знімками протокол багатосторінковий, і звичайний рядок унизу
      сам випадав на окрему порожню сторінку (04.12). */
   @page { size: A4; margin: 12mm 15mm 16mm; @bottom-left { content: element(nyz-l); } @bottom-right { content: element(nyz-r); } }
-  .nyz { font-size: 9px; color: #aaa; }
+  .nyz { display: block; font-size: 9px; color: #767676; }  /* block: інлайнові лишали порожній рядок і зсували 1-шу сторінку */
   .nyz-l { position: running(nyz-l); }
   .nyz-r { position: running(nyz-r); }
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -31,13 +31,15 @@
   .conclusion h2 { color: #222; border: none; margin: 0 0 6px; }
   .conclusion p { font-size: 11px; }
 
-  .signature { margin-top: 24px; font-size: 10px; }
+  .signature { margin-top: 24px; font-size: 10px; break-before: avoid; page-break-before: avoid; }  /* підпис не їде сам на нову сторінку */
   .signature-line { border-bottom: 1px solid #333; width: 200px; display: inline-block; margin: 0 8px; }
 
-  .znimky { font-size: 0; }
-  .znimky .zn { display: inline-block; width: 49%; margin: 0 2% 2% 0; vertical-align: top; page-break-inside: avoid; }
+  /* orphans/widows: 1 — ряди знімків рвуться між сторінками; з типовими 2 блок з 3 рядів стрибав далі, а заголовок «Знімки»
+     лишався сам на сторінці (5–6 фото, критик 04.12) */
+  .znimky { font-size: 0; orphans: 1; widows: 1; }
+  .znimky .zn { display: inline-block; width: 49%; margin: 0 2% 2% 0; vertical-align: middle; page-break-inside: avoid; }
   .znimky .zn:nth-child(2n) { margin-right: 0; }
-  .znimky img { width: 100%; max-height: 105mm; object-fit: contain; background: #111; border: 1px solid #e0e0e0; border-radius: 3px; }
+  .znimky img { width: 100%; max-height: 100mm; object-fit: contain; background: #fff; border: 1px solid #e0e0e0; border-radius: 3px; }
 </style>
 </head>
 <body>

@@ -1,3 +1,4 @@
+from apps.utils.pdf import bezpechnyi_fetcher
 import logging
 from decimal import Decimal, InvalidOperation
 
@@ -1359,7 +1360,7 @@ def invoice_pdf(request, pk):
         'clinic': request.organization,
         'request': request,
     })
-    pdf = HTML(string=html_string, base_url=request.build_absolute_uri('/')).write_pdf()
+    pdf = HTML(string=html_string, base_url=request.build_absolute_uri('/'), url_fetcher=bezpechnyi_fetcher).write_pdf()
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = f'filename="invoice-{invoice.pk}.pdf"'
     return response

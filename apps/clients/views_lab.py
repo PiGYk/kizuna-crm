@@ -1,4 +1,5 @@
 """Бланки лабораторних аналізів: заповнити, змінити, надрукувати, видалити (ANVAR 01.11.2026)."""
+from apps.utils.pdf import bezpechnyi_fetcher
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -146,7 +147,7 @@ def render_lab_pdf(request, lab):
         'descriptive': lab.panel in DESCRIPTIVE,
         'font_dir': (Path(settings.BASE_DIR) / 'static' / 'fonts' / 'fixel').as_uri(),
     })
-    return HTML(string=html, base_url=request.build_absolute_uri('/')).write_pdf()
+    return HTML(string=html, base_url=request.build_absolute_uri('/'), url_fetcher=bezpechnyi_fetcher).write_pdf()
 
 
 @login_required

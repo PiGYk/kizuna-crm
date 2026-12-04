@@ -9,7 +9,7 @@
 from django.db import transaction
 from django.db.models import Sum
 
-from .models import Client, Patient, PatientAnalysis, PatientDocument, Visit
+from .models import Client, Patient, PatientAnalysis, PatientDocument, UltrasoundImage, Visit
 from .models_health import HealthCheck
 
 
@@ -31,6 +31,9 @@ def _files_of(patients):
         for obj in model._base_manager.filter(patient_id__in=pids).exclude(**{field: ''}).exclude(**{f'{field}__isnull': True}):
             f = getattr(obj, field)
             files.append((f.storage, f.name))
+    # Знімки УЗД висять на протоколі, а не на тварині: каскад прибирав рядки, а JPEG лишались на диску (Ревізор 04.12)
+    for obj in UltrasoundImage._base_manager.filter(report__patient_id__in=pids).exclude(image=''):
+        files.append((obj.image.storage, obj.image.name))
     return files
 
 

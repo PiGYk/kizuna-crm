@@ -4,6 +4,7 @@
 зменшуємо до 1600 px по довшій стороні й пишемо новим JPEG. Так зникає EXIF з місцем зйомки,
 а PDF власнику не важить десятки мегабайт.
 """
+import base64
 import io
 import uuid
 from pathlib import Path
@@ -14,6 +15,11 @@ from PIL import Image, ImageOps
 MAX_STORONA = 1600            # px по довшій стороні — досить і для екрана, і для А4
 MAX_BAIT = 25 * 1024 * 1024   # більше nginx однаково не пропустить (client_max_body_size 20M)
 MAX_ZA_RAZ = 20               # знімків за одне збереження
+MAX_NA_PROTOKOL = 30          # знімків на протокол: PDF збирається одразу в запиті, а Telegram бере документ до 50 МБ
+# Не-JPEG Pillow розпаковує цілком: PNG 13000×13000 на 0,5 МБ з'їдав 1,3 ГБ пам'яті (Ревізор 04.12).
+# JPEG не чіпаємо — draft() декодує його одразу зменшеним.
+MAX_PIKSELIV = 40_000_000
+VIDKRYVATY = ('JPEG', 'PNG', 'WEBP', 'BMP', 'GIF', 'TIFF')  # інші розбірники Pillow файл навіть не бачать; MPO — через JPEG
 FORMATY = {'JPEG', 'MPO', 'PNG', 'WEBP', 'BMP', 'GIF', 'TIFF'}
 
 
@@ -26,9 +32,11 @@ def pryvesty(fail):
     if (getattr(fail, 'size', 0) or 0) > MAX_BAIT:
         raise FotoPomylka('завеликий файл (понад 25 МБ)')
     try:
-        img = Image.open(fail)
+        img = Image.open(fail, formats=VIDKRYVATY)
         if img.format not in FORMATY:
             raise FotoPomylka('це не фото (потрібен JPG, PNG, WEBP або BMP)')
+        if img.format not in ('JPEG', 'MPO') and img.width * img.height > MAX_PIKSELIV:
+            raise FotoPomylka('завелике зображення')
         img.draft('RGB', (MAX_STORONA, MAX_STORONA))  # JPEG декодується одразу зменшеним
         img = ImageOps.exif_transpose(img)
         img.thumbnail((MAX_STORONA, MAX_STORONA))
@@ -50,7 +58,12 @@ def dodaty(report, faily, user=None):
     from .models import UltrasoundImage
     faily = list(faily)
     pomylky = []
-    if len(faily) > MAX_ZA_RAZ:
+    vzhe = report.images.count()
+    mistse = max(0, MAX_NA_PROTOKOL - vzhe)
+    if len(faily) > mistse and mistse < MAX_ZA_RAZ:
+        pomylky.append(f'у протоколі до {MAX_NA_PROTOKOL} знімків, уже {vzhe} — не додано {len(faily) - mistse}')
+        faily = faily[:mistse]
+    elif len(faily) > MAX_ZA_RAZ:
         pomylky.append(f'за раз — до {MAX_ZA_RAZ} фото, решту ({len(faily) - MAX_ZA_RAZ}) не додано')
         faily = faily[:MAX_ZA_RAZ]
     dodano = 0
@@ -67,7 +80,8 @@ def dodaty(report, faily, user=None):
 
 def vydalyty(report, ids):
     """Прибрати знімки протоколу разом з файлами. Чужі й криві id мовчки пропускаються."""
-    chysti = [int(i) for i in ids if str(i).isdigit()]
+    # isascii: '²'.isdigit() теж True, а int('²') — 500; довжина — int() з тисяч цифр теж падає
+    chysti = [int(s) for s in map(str, ids) if s.isascii() and s.isdigit() and len(s) <= 18]
     if not chysti:
         return 0
     n = 0
@@ -79,9 +93,11 @@ def vydalyty(report, ids):
 
 
 def znimky_dlia_pdf(report):
-    """Знімки для WeasyPrint — шляхами file://, бо /media/ без входу віддає 302."""
+    """Знімки для WeasyPrint — уже всередині HTML (data:): /media/ без входу віддає 302, а file:// і мережу
+    PDF-рушій більше не читає (apps/utils/pdf.py, Ревізор 04.12)."""
     uri = []
     for foto in report.images.all():
-        if foto.image and Path(foto.image.path).is_file():
-            uri.append(Path(foto.image.path).as_uri())
+        shliakh = Path(foto.image.path) if foto.image else None
+        if shliakh and shliakh.is_file():
+            uri.append('data:image/jpeg;base64,' + base64.b64encode(shliakh.read_bytes()).decode('ascii'))
     return uri

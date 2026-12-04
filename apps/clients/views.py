@@ -1,3 +1,4 @@
+from apps.utils.pdf import bezpechnyi_fetcher
 from datetime import timedelta
 
 from django.contrib import messages
@@ -392,11 +393,11 @@ def visit_pdf(request, pk):
         # Два примірники одним файлом (питання ANVAR 31.10): власнику і клініці,
         # де власник розписується, що отримав рекомендації.
         docs = [HTML(string=render_to_string('clients/visit_pdf.html', {**ctx, 'copy_label': label}),
-                     base_url=base_url).render()
+                     base_url=base_url, url_fetcher=bezpechnyi_fetcher).render()
                 for label in ('Примірник власника', 'Примірник клініки')]
         pdf = docs[0].copy([page for d in docs for page in d.pages]).write_pdf()
     else:
-        pdf = HTML(string=render_to_string('clients/visit_pdf.html', ctx), base_url=base_url).write_pdf()
+        pdf = HTML(string=render_to_string('clients/visit_pdf.html', ctx), base_url=base_url, url_fetcher=bezpechnyi_fetcher).write_pdf()
     filename = f"visit-{visit.patient.name}-{visit.date:%d%m%Y}.pdf"
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = f'filename="{filename}"'
@@ -894,7 +895,7 @@ def patient_medical_card(request, pk):
         'clinic': request.organization,
         'request': request,
     })
-    pdf = HTML(string=html_string, base_url=request.build_absolute_uri('/')).write_pdf()
+    pdf = HTML(string=html_string, base_url=request.build_absolute_uri('/'), url_fetcher=bezpechnyi_fetcher).write_pdf()
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = f'filename="medical-card-{patient.name}.pdf"'
     return response
@@ -1360,7 +1361,7 @@ def ultrasound_pdf(request, pk):
         'request': request,
         'znimky': znimky_dlia_pdf(report),
     })
-    pdf = HTML(string=html_string, base_url=request.build_absolute_uri('/')).write_pdf()
+    pdf = HTML(string=html_string, base_url=request.build_absolute_uri('/'), url_fetcher=bezpechnyi_fetcher).write_pdf()
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = f'filename="uzd-{report.patient.name}-{report.date}.pdf"'
     return response

@@ -1,11 +1,18 @@
 """Знімки УЗД: що лишається від файлу людини після uzd_foto.pryvesty (Олег 04.12.2026)."""
 import io
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace as NS
+from unittest import mock
 
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 from PIL import Image
 
-from apps.clients.uzd_foto import MAX_STORONA, FotoPomylka, pryvesty
+from apps.clients.uzd_foto import (MAX_NA_PROTOKOL, MAX_STORONA, FotoPomylka, dodaty, pryvesty, vydalyty,
+                                   znimky_dlia_pdf)
+from apps.utils.pdf import bezpechnyi_fetcher
 
 
 def _fail(img, fmt='JPEG', name='foto.jpg', **save_kw):
@@ -47,3 +54,73 @@ class PryvestyTest(SimpleTestCase):
         f.size = 26 * 1024 * 1024
         with self.assertRaises(FotoPomylka):
             pryvesty(f)
+
+
+class ZakhystTest(SimpleTestCase):
+    """Що знайшов Ревізор 04.12 у самих знімках."""
+
+    def test_pixel_bomb_png_rejected_before_decoding(self):
+        # 7000×6000 = 42 Мпікс: однотонний PNG важить кілобайти, а розпакований у RGB — 126 МБ пам'яті
+        with self.assertRaises(FotoPomylka):
+            pryvesty(_fail(Image.new('1', (7000, 6000)), 'PNG', 'bomba.png'))
+
+    def test_other_pillow_parsers_not_used(self):
+        with self.assertRaises(FotoPomylka):
+            pryvesty(_fail(Image.new('RGB', (32, 32)), 'ICO', 'a.ico'))
+
+    def test_mpo_from_phone_still_opens_via_jpeg(self):
+        buf = io.BytesIO()
+        Image.new('RGB', (64, 48), 'red').save(buf, 'MPO', save_all=True, append_images=[Image.new('RGB', (64, 48), 'blue')])
+        self.assertEqual(_vidkryty(pryvesty(SimpleUploadedFile('3d.jpg', buf.getvalue()))).format, 'JPEG')
+
+    def test_weird_ids_do_not_crash(self):
+        self.assertEqual(vydalyty(None, ['²', '9' * 5000, '-1', '1.5', '']), 0)
+
+    def test_report_cap(self):
+        report = NS(images=NS(count=lambda: MAX_NA_PROTOKOL - 1))
+        faily = [_fail(Image.new('RGB', (10, 10))) for _ in range(3)]
+        with mock.patch('apps.clients.models.UltrasoundImage.objects') as objs:
+            dodano, pomylky = dodaty(report, faily)
+        self.assertEqual((dodano, objs.create.call_count), (1, 1))
+        self.assertIn(f'до {MAX_NA_PROTOKOL}', pomylky[0])
+
+    def test_pdf_gets_images_inline(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / 'a.jpg'
+            Image.new('RGB', (10, 10)).save(f, 'JPEG')
+            report = NS(images=NS(all=lambda: [NS(image=NS(path=str(f))), NS(image=NS(path=str(Path(d) / 'nema.jpg')))]))
+            uri = znimky_dlia_pdf(report)
+        self.assertEqual(len(uri), 1)
+        self.assertTrue(uri[0].startswith('data:image/jpeg;base64,'))
+
+
+def _zakryty(vidpovid):
+    f = vidpovid.get('file_obj') if isinstance(vidpovid, dict) else getattr(vidpovid, 'file_obj', None)
+    if f:
+        f.close()
+
+
+class PdfZamokTest(SimpleTestCase):
+    """apps/utils/pdf.bezpechnyi_fetcher: PDF не читає ні диск поза статикою, ні мережу."""
+
+    def test_data_allowed(self):
+        _zakryty(bezpechnyi_fetcher('data:text/plain;base64,aGk='))
+
+    def test_files_outside_static_and_network_refused(self):
+        static = (Path(settings.BASE_DIR) / 'static').as_uri()
+        for url in ('file:///etc/hostname', 'file:///proc/self/environ', static + '/../config/settings/base.py',
+                    'http://127.0.0.1:9/x', 'https://example.com/a.png', 'ftp://example.com/a'):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                bezpechnyi_fetcher(url)
+
+    def test_static_font_allowed(self):
+        font = next(iter(sorted((Path(settings.BASE_DIR) / 'static' / 'fonts').rglob('*.woff2'))), None)
+        if font is None:
+            self.skipTest('шрифтів у static/fonts нема')
+        _zakryty(bezpechnyi_fetcher(font.as_uri()))
+
+    def test_attachment_from_text_not_embedded(self):
+        from weasyprint import HTML
+        pdf = HTML(string='<link rel="attachment" href="file:///etc/hostname"><p>x</p>',
+                   url_fetcher=bezpechnyi_fetcher).write_pdf()
+        self.assertNotIn(b'/EmbeddedFile', pdf)

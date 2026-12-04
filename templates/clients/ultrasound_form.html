@@ -162,31 +162,31 @@
     <div class="bg-white rounded-xl border border-gray-200 p-5 mb-4">
       <h2 class="text-sm font-bold text-brand-dark mb-3 flex items-center gap-2">
         <span class="w-6 h-6 rounded bg-teal-50 text-teal-600 flex items-center justify-center">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
         </span>
         Знімки
       </h2>
       {% if report %}{% with foto=report.images.all %}{% if foto %}
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 mb-3">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 mb-3">
         {% for f in foto %}
         <div class="group">
-          <a href="{{ f.image.url }}" target="_blank" rel="noopener" class="block aspect-[4/3] overflow-hidden rounded-lg border border-gray-200 bg-gray-900 transition group-has-[:checked]:opacity-40 group-has-[:checked]:ring-2 group-has-[:checked]:ring-red-500">
-            <img src="{{ f.image.url }}" alt="Знімок {{ forloop.counter }}" loading="lazy" class="h-full w-full object-contain">
+          <a href="{{ f.image.url }}" target="_blank" rel="noopener" class="block aspect-[4/3] overflow-hidden rounded-lg border border-gray-200 bg-gray-900 group-has-[:checked]:ring-2 group-has-[:checked]:ring-red-500">
+            <img src="{{ f.image.url }}" alt="Знімок {{ forloop.counter }}" loading="lazy" class="h-full w-full object-contain transition group-has-[:checked]:opacity-40">
           </a>
-          <label class="mt-1 flex min-h-[44px] cursor-pointer items-center gap-2 text-xs text-gray-500 md:min-h-0 md:py-1">
+          <label class="mt-1 flex min-h-[44px] cursor-pointer items-center gap-2 text-xs text-gray-500 lg:min-h-0 lg:py-1">
             <input type="checkbox" name="foto_vydalyty" value="{{ f.pk }}" class="h-4 w-4 accent-red-600">
-            Видалити
+            <span class="group-has-[:checked]:hidden">Видалити</span><span class="hidden font-medium text-red-600 group-has-[:checked]:inline">Буде видалено</span>
           </label>
         </div>
         {% endfor %}
       </div>
       {% endif %}{% endwith %}{% endif %}
-      <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 px-4 text-sm text-brand-dark transition hover:border-brand-gold hover:bg-gray-50 focus-within:ring-2 focus-within:ring-brand-gold">
+      <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-400 px-4 text-sm text-brand-dark transition hover:border-brand-gold hover:bg-gray-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-gold">
         <input type="file" name="foto" id="uzd-foto" accept="image/*" multiple class="sr-only">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         Додати фото
       </label>
-      <div id="uzd-foto-nove" class="mt-3 hidden grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"></div>
+      <div id="uzd-foto-nove" class="mt-3 hidden grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"></div>
     </div>
 
     <!-- Висновок -->
@@ -251,13 +251,13 @@
       var img = document.createElement('img');
       img.src = URL.createObjectURL(f);
       img.alt = f.name;
-      img.className = 'block aspect-[4/3] w-full rounded-lg border-2 border-dashed border-brand-gold bg-gray-900 object-contain';
+      img.className = 'block aspect-[4/3] w-full rounded-lg border-2 border-dashed border-brand-gold bg-gray-900 bg-clip-padding object-contain text-xs text-gray-300';
       d.appendChild(img);
       if (mozhnaZminyty) {
         var x = document.createElement('button');
         x.type = 'button';
         x.setAttribute('aria-label', 'Прибрати ' + f.name);
-        x.className = 'absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 md:h-8 md:w-8';
+        x.className = 'absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/40 hover:bg-black/80 lg:h-8 lg:w-8';
         x.innerHTML = '<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         x.addEventListener('click', function () { vybrani.splice(i, 1); pokazaty(); });
         d.appendChild(x);

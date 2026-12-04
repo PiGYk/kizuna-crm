@@ -1,3 +1,4 @@
+from apps.utils.pdf import bezpechnyi_fetcher
 import functools
 import hmac
 import html
@@ -303,7 +304,7 @@ def _send_tg_video_upload(chat_id, file_bytes, filename, caption='', org=None, r
 
 def _generate_pdf(html_string, base_url):
     from weasyprint import HTML
-    return HTML(string=html_string, base_url=base_url).write_pdf()
+    return HTML(string=html_string, base_url=base_url, url_fetcher=bezpechnyi_fetcher).write_pdf()
 
 
 # ── Webhook від Telegram ─────────────────────────────────────────────────────
