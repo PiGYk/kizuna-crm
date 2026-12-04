@@ -3,7 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <style>
-  @page { size: A4; margin: 12mm 15mm; }
+  /* Дата й сайт — внизу КОЖНОЇ сторінки: зі знімками протокол багатосторінковий, і звичайний рядок унизу
+     сам випадав на окрему порожню сторінку (04.12). */
+  @page { size: A4; margin: 12mm 15mm 16mm; @bottom-left { content: element(nyz-l); } @bottom-right { content: element(nyz-r); } }
+  .nyz { font-size: 9px; color: #aaa; }
+  .nyz-l { position: running(nyz-l); }
+  .nyz-r { position: running(nyz-r); }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { font-family: Arial, sans-serif; font-size: 11px; color: #222; line-height: 1.5; }
 
@@ -26,12 +31,18 @@
   .conclusion h2 { color: #222; border: none; margin: 0 0 6px; }
   .conclusion p { font-size: 11px; }
 
-  .footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #e0e0e0; font-size: 9px; color: #aaa; display: flex; justify-content: space-between; }
   .signature { margin-top: 24px; font-size: 10px; }
   .signature-line { border-bottom: 1px solid #333; width: 200px; display: inline-block; margin: 0 8px; }
+
+  .znimky { font-size: 0; }
+  .znimky .zn { display: inline-block; width: 49%; margin: 0 2% 2% 0; vertical-align: top; page-break-inside: avoid; }
+  .znimky .zn:nth-child(2n) { margin-right: 0; }
+  .znimky img { width: 100%; max-height: 105mm; object-fit: contain; background: #111; border: 1px solid #e0e0e0; border-radius: 3px; }
 </style>
 </head>
 <body>
+<span class="nyz nyz-l">{{ report.date|date:"d.m.Y" }}</span>
+<span class="nyz nyz-r">{% with footer_url=clinic.website|default:clinic.bot_base_url %}{% if footer_url %}{{ footer_url }}{% elif clinic.name %}{{ clinic.name }}{% endif %}{% endwith %}</span>
 
 <div class="header">
   <div class="header-title">Протокол ультразвукового дослідження</div>
@@ -149,15 +160,16 @@
 </div>
 {% endif %}
 
+<!-- Знімки (Олег 04.12) -->
+{% if znimky %}
+<h2>Знімки</h2>
+<div class="znimky">{% for src in znimky %}<div class="zn"><img src="{{ src }}" alt="Знімок {{ forloop.counter }}"></div>{% endfor %}</div>
+{% endif %}
+
 <!-- Підпис -->
 <div class="signature">
   Лікар: <span class="signature-line"></span>
   {% if report.doctor %}({{ report.doctor.get_full_name }}){% endif %}
-</div>
-
-<div class="footer">
-  <span>{{ report.date|date:"d.m.Y" }}</span>
-  <span>{% with footer_url=clinic.website|default:clinic.bot_base_url %}{% if footer_url %}{{ footer_url }}{% elif clinic.name %}{{ clinic.name }}{% endif %}{% endwith %}</span>
 </div>
 
 </body>

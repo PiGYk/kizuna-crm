@@ -5,7 +5,7 @@ from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
 from apps.clinic.managers import OrgManager, RelatedOrgManager
-from apps.clinic.uploads import patient_photo_path, analysis_image_path
+from apps.clinic.uploads import patient_photo_path, analysis_image_path, ultrasound_image_path
 
 _BARE_AGE = re.compile(r'^\d{1,2}(?:[.,]\d{1,2})?$')
 
@@ -635,6 +635,30 @@ class UltrasoundReport(models.Model):
 
     def __str__(self):
         return f'УЗД {self.patient.name} — {self.date:%d.%m.%Y}'
+
+
+class UltrasoundImage(models.Model):
+    """Знімок до протоколу УЗД (Олег 04.12.2026): видно у формі, іде в PDF власнику.
+
+    Файл завжди наш JPEG (`uzd_foto.pryvesty`) — без EXIF з місцем зйомки, не більше 1600 px.
+    """
+    report = models.ForeignKey(UltrasoundReport, on_delete=models.CASCADE, related_name='images', verbose_name='Протокол')
+    image = models.ImageField('Знімок', upload_to=ultrasound_image_path)
+    uploaded_by = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL,
+        null=True, blank=True, verbose_name='Завантажив',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = RelatedOrgManager('report__patient__client__organization')
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        verbose_name = 'Знімок УЗД'
+        verbose_name_plural = 'Знімки УЗД'
+
+    def __str__(self):
+        return f'Знімок {self.pk} до {self.report}'
 
 
 from .models_lab import LabResult  # noqa: E402, F401

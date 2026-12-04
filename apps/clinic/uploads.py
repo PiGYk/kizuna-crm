@@ -17,6 +17,14 @@ def analysis_image_path(instance, filename):
     return f'org_{org_pk}/analyses/{filename}'
 
 
+def ultrasound_image_path(instance, filename):
+    try:
+        org_pk = instance.report.patient.client.organization_id or 0
+    except Exception:
+        org_pk = 0
+    return f'org_{org_pk}/ultrasound/{instance.report_id}/{filename}'
+
+
 def expense_receipt_path(instance, filename):
     org_pk = instance.organization_id or 0
     return f'org_{org_pk}/expenses/{filename}'

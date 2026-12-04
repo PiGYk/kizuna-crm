@@ -2522,12 +2522,14 @@ def send_ultrasound_pdf(request, report_pk):
         return redirect('clients:patient_detail', pk=patient.pk)
 
     try:
+        from apps.clients.uzd_foto import znimky_dlia_pdf
         html_string = render_to_string('clients/ultrasound_pdf.html', {
             'report': report,
             'patient': patient,
             'client': patient.client,
             'clinic': request.organization,
             'request': request,
+            'znimky': znimky_dlia_pdf(report),
         })
         pdf_bytes = _generate_pdf(html_string, request.build_absolute_uri('/'))
     except Exception as e:

@@ -1275,6 +1275,15 @@ def health_diary(request):
     })
 
 
+def _uzd_foto_z_formy(request, report):
+    """Знімки з форми УЗД: прибрати позначені, додати нові; що не прийнялось — сказати людині."""
+    from . import uzd_foto
+    uzd_foto.vydalyty(report, request.POST.getlist('foto_vydalyty'))
+    _, pomylky = uzd_foto.dodaty(report, request.FILES.getlist('foto'), request.user)
+    for p in pomylky:
+        messages.warning(request, f'Фото не додано: {p}')
+
+
 @login_required
 def ultrasound_create(request, patient_pk):
     """Створити протокол УЗД."""
@@ -1291,6 +1300,7 @@ def ultrasound_create(request, patient_pk):
             report.patient = patient
             report.doctor = default_doc
             report.save()
+            _uzd_foto_z_formy(request, report)
             messages.success(request, 'Протокол УЗД збережено.')
             return redirect('clients:patient_detail', pk=patient_pk)
     else:
@@ -1314,6 +1324,7 @@ def ultrasound_edit(request, pk):
         form = UltrasoundForm(request.POST, instance=report)
         if form.is_valid():
             form.save()
+            _uzd_foto_z_formy(request, report)
             messages.success(request, 'Протокол оновлено.')
             return redirect('clients:patient_detail', pk=report.patient_id)
     else:
@@ -1340,12 +1351,14 @@ def ultrasound_pdf(request, pk):
     except ImportError:
         return HttpResponse('WeasyPrint не встановлено', status=500)
 
+    from .uzd_foto import znimky_dlia_pdf
     html_string = render_to_string('clients/ultrasound_pdf.html', {
         'report': report,
         'patient': report.patient,
         'client': report.patient.client,
         'clinic': request.organization,
         'request': request,
+        'znimky': znimky_dlia_pdf(report),
     })
     pdf = HTML(string=html_string, base_url=request.build_absolute_uri('/')).write_pdf()
     response = HttpResponse(pdf, content_type='application/pdf')
@@ -1360,6 +1373,8 @@ def ultrasound_delete(request, pk):
     report = get_object_or_404(UltrasoundReport, pk=pk)
     patient_pk = report.patient_id
     if request.method == 'POST':
+        from .uzd_foto import vydalyty
+        vydalyty(report, report.images.values_list('pk', flat=True))  # файли знімків — з диска теж
         report.delete()
         messages.success(request, 'Протокол видалено.')
     return redirect('clients:patient_detail', pk=patient_pk)

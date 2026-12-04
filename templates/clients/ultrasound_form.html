@@ -11,7 +11,7 @@
     <span class="text-sm text-gray-400">{{ patient.name }} ({{ patient.get_species_display }})</span>
   </div>
 
-  <form method="post">
+  <form method="post" enctype="multipart/form-data" id="uzd-forma">
     {% csrf_token %}
 
     <!-- Дата -->
@@ -158,6 +158,37 @@
       {{ form.other_notes }}
     </div>
 
+    <!-- Знімки (Олег 04.12): позначені «Видалити» зникнуть, нові додадуться при збереженні; ідуть і в PDF -->
+    <div class="bg-white rounded-xl border border-gray-200 p-5 mb-4">
+      <h2 class="text-sm font-bold text-brand-dark mb-3 flex items-center gap-2">
+        <span class="w-6 h-6 rounded bg-teal-50 text-teal-600 flex items-center justify-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+        </span>
+        Знімки
+      </h2>
+      {% if report %}{% with foto=report.images.all %}{% if foto %}
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 mb-3">
+        {% for f in foto %}
+        <div class="group">
+          <a href="{{ f.image.url }}" target="_blank" rel="noopener" class="block aspect-[4/3] overflow-hidden rounded-lg border border-gray-200 bg-gray-900 transition group-has-[:checked]:opacity-40 group-has-[:checked]:ring-2 group-has-[:checked]:ring-red-500">
+            <img src="{{ f.image.url }}" alt="Знімок {{ forloop.counter }}" loading="lazy" class="h-full w-full object-contain">
+          </a>
+          <label class="mt-1 flex min-h-[44px] cursor-pointer items-center gap-2 text-xs text-gray-500 md:min-h-0 md:py-1">
+            <input type="checkbox" name="foto_vydalyty" value="{{ f.pk }}" class="h-4 w-4 accent-red-600">
+            Видалити
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}{% endwith %}{% endif %}
+      <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 px-4 text-sm text-brand-dark transition hover:border-brand-gold hover:bg-gray-50 focus-within:ring-2 focus-within:ring-brand-gold">
+        <input type="file" name="foto" id="uzd-foto" accept="image/*" multiple class="sr-only">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Додати фото
+      </label>
+      <div id="uzd-foto-nove" class="mt-3 hidden grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4"></div>
+    </div>
+
     <!-- Висновок -->
     <div class="bg-white rounded-xl border border-gray-200 p-5 mb-4">
       <h2 class="text-sm font-bold text-brand-dark mb-3 flex items-center gap-2">
@@ -172,11 +203,80 @@
 
     <!-- Кнопки -->
     <div class="flex gap-3">
-      <button type="submit" class="bg-brand-gold text-brand-dark px-8 py-2.5 rounded-lg text-sm font-semibold hover:brightness-95 transition">
+      <button type="submit" class="bg-brand-gold text-brand-dark px-8 py-2.5 rounded-lg text-sm font-semibold hover:brightness-95 transition disabled:opacity-60 disabled:cursor-wait">
         {% if report %}Зберегти{% else %}Створити{% endif %}
       </button>
       <a href="{% url 'clients:patient_detail' patient.pk %}" class="border border-gray-200 text-gray-500 px-6 py-2.5 rounded-lg text-sm hover:bg-gray-50 transition">Скасувати</a>
     </div>
   </form>
 </div>
+<script>
+// Знімки УЗД: велике фото з телефона зменшуємо ще в браузері — nginx пускає до 20 МБ на все збереження.
+// Остаточну перевірку й зменшення однаково робить сервер (apps/clients/uzd_foto.py).
+(function () {
+  var input = document.getElementById('uzd-foto');
+  var box = document.getElementById('uzd-foto-nove');
+  var forma = document.getElementById('uzd-forma');
+  if (!input || !box || !forma) return;
+  var MAX = 1600, vybrani = [], mozhnaZminyty = typeof DataTransfer === 'function';
+
+  function zmenshyty(file) {
+    return new Promise(function (ok) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type) || typeof createImageBitmap !== 'function') { ok(file); return; }
+      createImageBitmap(file, {imageOrientation: 'from-image'}).then(function (bmp) {
+        var k = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+        if (k === 1 && file.size < 2e6) { ok(file); return; }
+        var c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * k);
+        c.height = Math.round(bmp.height * k);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        c.toBlob(function (b) {
+          ok(b ? new File([b], file.name.replace(/\.[^.]+$/, '') + '.jpg', {type: 'image/jpeg'}) : file);
+        }, 'image/jpeg', 0.88);
+      }).catch(function () { ok(file); });
+    });
+  }
+
+  function pokazaty() {
+    if (mozhnaZminyty) {
+      var dt = new DataTransfer();
+      vybrani.forEach(function (f) { dt.items.add(f); });
+      input.files = dt.files;
+    }
+    box.innerHTML = '';
+    box.classList.toggle('hidden', !vybrani.length);
+    vybrani.forEach(function (f, i) {
+      var d = document.createElement('div');
+      d.className = 'relative';
+      var img = document.createElement('img');
+      img.src = URL.createObjectURL(f);
+      img.alt = f.name;
+      img.className = 'block aspect-[4/3] w-full rounded-lg border-2 border-dashed border-brand-gold bg-gray-900 object-contain';
+      d.appendChild(img);
+      if (mozhnaZminyty) {
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.setAttribute('aria-label', 'Прибрати ' + f.name);
+        x.className = 'absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 md:h-8 md:w-8';
+        x.innerHTML = '<svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        x.addEventListener('click', function () { vybrani.splice(i, 1); pokazaty(); });
+        d.appendChild(x);
+      }
+      box.appendChild(d);
+    });
+  }
+
+  input.addEventListener('change', function () {
+    var novi = Array.prototype.slice.call(input.files || []);
+    if (!novi.length) { pokazaty(); return; }  // скасували вибір — лишаємо вже обрані
+    var knopky = forma.querySelectorAll('button[type=submit]');
+    knopky.forEach(function (b) { b.disabled = true; });
+    Promise.all(novi.map(zmenshyty)).then(function (gotovi) {
+      vybrani = mozhnaZminyty ? vybrani.concat(gotovi) : gotovi;
+      pokazaty();
+      knopky.forEach(function (b) { b.disabled = false; });
+    });
+  });
+})();
+</script>
 {% endblock %}
