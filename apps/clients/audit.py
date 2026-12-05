@@ -85,6 +85,12 @@ def _get_org(instance):
     """Отримати organization з інстансу."""
     if hasattr(instance, 'organization_id') and instance.organization_id:
         return instance.organization
+    # Знімок УЗД (#976): організація лише через протокол -> пацієнта -> клієнта.
+    if hasattr(instance, 'report_id') and instance.report_id:
+        try:
+            return _get_org(instance.report)
+        except Exception:  # протокол уже видалено каскадом
+            return None
     if hasattr(instance, 'client') and hasattr(instance.client, 'organization'):
         return instance.client.organization
     if hasattr(instance, 'patient') and hasattr(instance.patient, 'client'):
@@ -126,6 +132,14 @@ def audit_pre_save(sender, instance, **kwargs):
         instance._audit_changes = None  # create
 
 
+def _repr(instance):
+    # str() знімка тягне протокол і пацієнта; при каскадному видаленні вони вже можуть бути недоступні.
+    try:
+        return str(instance)[:255]
+    except Exception:
+        return f'{type(instance).__name__} #{instance.pk}'
+
+
 def audit_post_save(sender, instance, created, **kwargs):
     """Записує в аудит після save."""
     user = get_current_user()
@@ -136,7 +150,7 @@ def audit_post_save(sender, instance, created, **kwargs):
         AuditLog.objects.create(
             content_type=sender.__name__,
             object_id=instance.pk,
-            object_repr=str(instance)[:255],
+            object_repr=_repr(instance),
             action=AuditLog.Action.CREATE,
             changes={},
             user=user,
@@ -146,7 +160,7 @@ def audit_post_save(sender, instance, created, **kwargs):
         AuditLog.objects.create(
             content_type=sender.__name__,
             object_id=instance.pk,
-            object_repr=str(instance)[:255],
+            object_repr=_repr(instance),
             action=AuditLog.Action.UPDATE,
             changes=instance._audit_changes,
             user=user,
@@ -163,7 +177,7 @@ def audit_post_delete(sender, instance, **kwargs):
     AuditLog.objects.create(
         content_type=sender.__name__,
         object_id=instance.pk,
-        object_repr=str(instance)[:255],
+        object_repr=_repr(instance),
         action=AuditLog.Action.DELETE,
         changes={},
         user=user,

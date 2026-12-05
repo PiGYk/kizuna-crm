@@ -6,8 +6,9 @@ class ClientsConfig(AppConfig):
 
     def ready(self):
         from .audit import register_audit
-        from .models import Patient, Visit, Vaccine, Prescription, WeightRecord, Hospitalization
-        for model in [Patient, Visit, Vaccine, Prescription, WeightRecord, Hospitalization]:
+        from .models import Patient, Visit, Vaccine, Prescription, WeightRecord, Hospitalization, UltrasoundReport, UltrasoundImage
+        for model in [Patient, Visit, Vaccine, Prescription, WeightRecord, Hospitalization,
+                      UltrasoundReport, UltrasoundImage]:
             register_audit(model)
         # Графік змін правлять усі працівники (з 18.10), а з нього рахується
         # зарплата — тож хто кого поставив чи зняв, мусить лишатись у журналі.
