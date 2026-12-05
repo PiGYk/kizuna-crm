@@ -24,6 +24,10 @@ services:
       - ./media:/app/media
     ports:
       - "127.0.0.1:8000:8000"
+    user: "33:33"
+    environment:
+      HOME: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
     env_file: .env
     depends_on:
       db:
@@ -45,6 +49,10 @@ services:
     command: celery -A config.celery worker -l info -Q default
     volumes:
       - .:/app
+    user: "33:33"
+    environment:
+      HOME: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
     env_file: .env
     depends_on:
       - redis
@@ -56,6 +64,10 @@ services:
     command: celery -A config.celery beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
     volumes:
       - .:/app
+    user: "33:33"
+    environment:
+      HOME: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
     env_file: .env
     depends_on:
       - redis

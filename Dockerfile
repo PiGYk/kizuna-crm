@@ -23,4 +23,10 @@ COPY . .
 
 RUN mkdir -p /app/staticfiles /app/media
 
+RUN chown -R 33:33 /app
+
+# Ревізор 04.12: gunicorn/celery не від root. 33 = www-data = власник bind-mount /opt/kizuna-crm на хості
+ENV HOME=/tmp XDG_CACHE_HOME=/tmp/.cache
+USER 33:33
+
 EXPOSE 8000
