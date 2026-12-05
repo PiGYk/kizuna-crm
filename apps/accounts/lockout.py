@@ -69,9 +69,14 @@ class AxesHandler(AxesDatabaseHandler):
         username = get_client_username(request, credentials)
         if not username:
             return 0
-        user = get_user_model()._base_manager.filter(username=username).first()
-        imena = _imena_akaunta(user) if user else Q(username=username)
-        count, _ = AccessAttempt.objects.filter(imena, ip_address=request.axes_ip_address).delete()
+        try:
+            user = get_user_model()._base_manager.filter(username=username).first()
+            imena = _imena_akaunta(user) if user else Q(username=username)
+            count, _ = AccessAttempt.objects.filter(imena, ip_address=request.axes_ip_address).delete()
+        except Exception:
+            # Збій прибирання не має зупиняти входи: недоприбрані рядки лише суворіші (Ревізор 05.12).
+            logger.exception('axes: не вдалося прибрати спроби після входу %r', username[:64])
+            return 0
         return count
 
 
@@ -83,6 +88,8 @@ def vidpovid_blokuvannia(request, original_response=None, credentials=None):
     cool_off = get_cool_off(request) or timedelta(minutes=20)
     username = get_client_username(request, credentials)
     ip = getattr(request, 'axes_ip_address', None)
+    # Спроби під блоком axes не пише в журнал (фіксоване вікно) — слід лишаємо тут (Ревізор 05.12).
+    logger.warning('axes: вхід закрито ip=%s логін=%r', ip, (username or '')[:64])
     zhyvi = AccessAttempt.objects.filter(attempt_time__gte=timezone.now() - cool_off)
     tsi = Q(ip_address=ip) | Q(username=username) if username else Q(ip_address=ip)
     # Вікно фіксоване (AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False): спроби під блоком не
