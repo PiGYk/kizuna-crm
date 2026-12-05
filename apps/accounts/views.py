@@ -266,6 +266,9 @@ def user_set_password(request, pk):
     if request.method == 'POST' and form.is_valid():
         user.set_password(form.cleaned_data['password1'])
         user.save()
+        # Новий пароль від адміна знімає і блокування входу після невдалих спроб (05.12.2026).
+        from .lockout import zniaty_blokuvannia
+        zniaty_blokuvannia(user)
         if user.pk == request.user.pk:
             # Свій пароль: без цього Django викидає адміна з усіх сесій, і поточної теж.
             from django.contrib.auth import update_session_auth_hash

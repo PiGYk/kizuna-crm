@@ -84,6 +84,16 @@ AXES_COOLOFF_TIME = 0.33  # годин (~20 хв)
 AXES_LOCKOUT_PARAMETERS = ['ip_address', 'username']
 AXES_RESET_ON_SUCCESS = True
 AXES_ENABLE_ADMIN = False  # не показуємо у Django admin
+# 05.12.2026 (ANVAR) — усе в apps/accounts/lockout.py:
+# - замість голого англійського «Account locked…» сторінка українською з часом, коли вхід
+#   відкриється; новий пароль (лист чи адмін) знімає блокування акаунта;
+# - вікно фіксоване: спроба під блоком його не продовжує (людина, що перевіряла щокілька
+#   хвилин, не потрапляла всередину ніколи);
+# - успішний вхід чистить лише власні спроби з цієї адреси — стандартний обробник стирав усі
+#   спроби адреси, і свій акаунт давав необмежений перебір чужого пароля (Ревізор 05.12).
+AXES_LOCKOUT_CALLABLE = 'apps.accounts.lockout.vidpovid_blokuvannia'
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
+AXES_HANDLER = 'apps.accounts.lockout.AxesHandler'
 
 # Історія невдалих входів. Без цього обидва журнали порожні і розслідувати
 # скарги «не можу зайти» нічим: `axes_accessattempt` чиститься при успішному

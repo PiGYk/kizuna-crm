@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Вхід тимчасово закрито — Kizuna CRM{% endblock %}
+
+{% block auth_content %}
+{# 05.12.2026: замість голого англійського рядка axes (apps/accounts/lockout.py) #}
+<div class="min-h-screen flex bg-brand-cream">
+
+  <div class="hidden md:flex flex-col items-center justify-center w-1/2 bg-brand-dark">
+    <img src="{% static 'img/logo.svg' %}" alt="Kizuna CRM" class="w-56 h-56 object-contain">
+  </div>
+
+  <div class="flex flex-col items-center justify-center w-full md:w-1/2 px-8">
+    <div class="w-full max-w-sm">
+      <div class="flex justify-center mb-8 md:hidden">
+        <img src="{% static 'img/logo.svg' %}" alt="Kizuna CRM" class="h-20 w-auto">
+      </div>
+
+      <h2 class="text-2xl font-bold text-brand-dark mb-1">Вхід тимчасово закрито</h2>
+      <p class="text-sm text-gray-600 mb-6 text-pretty">Забагато невдалих спроб. Це автоматичний захист від підбору пароля, акаунт ніхто не блокував.</p>
+
+      <div role="alert" class="bg-red-50 text-red-700 px-4 py-3 rounded-lg border border-red-200 mb-6">
+        <p class="text-sm">Вхід відкриється о</p>
+        <p class="text-[2rem] font-bold leading-tight">{{ koly|time:"H:i" }}</p>
+      </div>
+
+      {% if skydannia_dopomozhe %}
+      <a href="{% url 'accounts:password_reset' %}"
+        class="flex items-center justify-center w-full min-h-[44px] bg-brand-gold text-brand-dark font-semibold rounded-lg text-sm hover:brightness-95 transition-all">
+        Скинути пароль
+      </a>
+      <p class="text-sm text-gray-600 mt-3 text-pretty">Новий пароль (за посиланням з листа чи від адміністратора клініки) відкриє вхід одразу.</p>
+      {% endif %}
+
+      <p class="text-center text-sm mt-3">
+        <a href="{% url 'accounts:login' %}" class="inline-block py-3 px-2 text-brand-dark font-medium underline underline-offset-2 hover:no-underline">Повернутись до входу</a>
+      </p>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
