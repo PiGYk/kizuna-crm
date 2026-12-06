@@ -453,9 +453,10 @@ def render_list_overdue_vaccines(request, config):
 )
 def render_list_recent_invoices(request, config):
     from apps.billing.models import Invoice
+    from apps.billing.views import dostupni_rakhunky
     limit = int((config or {}).get('limit', 8) or 8)
-    qs = (Invoice.objects
-          .filter(status=Invoice.Status.PAID)
+    # «Лише власні рахунки» діє й тут (Ревізор 27.11, №924): без «Рахунки (всі)» — лише свої
+    qs = (dostupni_rakhunky(request, Invoice.objects.filter(status=Invoice.Status.PAID))
           .select_related('client')
           .order_by('-created_at')[:limit])
 
