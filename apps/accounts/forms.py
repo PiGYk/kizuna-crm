@@ -4,7 +4,7 @@ from django.utils.text import slugify
 from .models import User
 
 _input_cls = (
-    'w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm '
+    'w-full px-4 min-h-[44px] border border-gray-300 rounded-lg text-sm '
     'focus:outline-none focus:ring-2 focus:ring-brand-gold focus:border-transparent bg-white'
 )
 
@@ -134,7 +134,7 @@ class UserCreateForm(UserCreationForm):
                 field.widget.attrs['class'] = 'h-4 w-4 accent-brand-gold cursor-pointer'
                 continue
             field.widget.attrs['class'] = (
-                'w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm '
+                'w-full px-4 min-h-[44px] border border-gray-300 rounded-lg text-sm '
                 'focus:outline-none focus:ring-2 focus:ring-brand-gold focus:border-transparent'
             )
 
