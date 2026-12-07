@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 
@@ -69,6 +70,13 @@ class User(AbstractUser):
         'У графіку роботи — лікар', default=False,
         help_text='Ставити лікарем у графіку змін, навіть якщо роль інша (напр. власник-адміністратор)',
     )
+
+    class Meta(AbstractUser.Meta):
+        # Логін без огляду на регістр (Ревізор 05.12, №991): «Victim» поруч із «victim» —
+        # двійник, що обходив лічильник блокувань і перехоплював вхід.
+        constraints = [
+            models.UniqueConstraint(Lower('username'), name='accounts_user_username_lower_uniq'),
+        ]
 
     def is_admin(self):
         return self.role == self.Role.ADMIN

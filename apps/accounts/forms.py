@@ -3,6 +3,21 @@ from django.contrib.auth.forms import UserCreationForm
 from django.utils.text import slugify
 from .models import User
 
+
+def perevirka_lohinu(username, instance=None):
+    """Логін: унікальний без огляду на регістр і без '@' (інакше «логін = чужа пошта» перехоплює вхід
+    за поштою — backends.LoginOrEmailBackend бере точний логін першим). Ревізор 05.12, №991.
+    Наявний логін з '@' (4 старі акаунти на пошті) лишається, поки його не змінюють."""
+    username = (username or '').strip()
+    if '@' in username and not (instance is not None and instance.pk and instance.username == username):
+        raise forms.ValidationError('Логін не може містити «@» — для входу за поштою вводьте пошту в це ж поле.')
+    taken = User.objects.filter(username__iexact=username)
+    if instance is not None and instance.pk:
+        taken = taken.exclude(pk=instance.pk)
+    if taken.exists():
+        raise forms.ValidationError('Цей логін вже зайнятий.')
+    return username
+
 _input_cls = (
     'w-full px-4 min-h-[44px] border border-gray-300 rounded-lg text-sm '
     'focus:outline-none focus:ring-2 focus:ring-brand-gold focus:border-transparent bg-white'
@@ -52,10 +67,7 @@ class ClinicRegistrationForm(forms.Form):
     )
 
     def clean_username(self):
-        username = self.cleaned_data['username']
-        if User.objects.filter(username=username).exists():
-            raise forms.ValidationError('Цей логін вже зайнятий.')
-        return username
+        return perevirka_lohinu(self.cleaned_data['username'])
 
     def clean(self):
         from django.contrib.auth.password_validation import validate_password
@@ -127,6 +139,9 @@ class UserCreateForm(UserCreationForm):
         fields = ('username', 'first_name', 'last_name', 'email', 'role', 'takes_visits', 'shift_doctor', 'is_active',
                   'salary_type', 'salary_fixed', 'salary_percent', 'salary_per_shift', 'salary_hourly')
 
+    def clean_username(self):
+        return perevirka_lohinu(self.cleaned_data['username'], self.instance)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
@@ -144,6 +159,9 @@ class UserUpdateForm(forms.ModelForm):
         model = User
         fields = ('username', 'first_name', 'last_name', 'email', 'role', 'takes_visits', 'shift_doctor', 'is_active',
                   'salary_type', 'salary_fixed', 'salary_percent', 'salary_per_shift', 'salary_hourly')
+
+    def clean_username(self):
+        return perevirka_lohinu(self.cleaned_data['username'], self.instance)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -74,14 +74,18 @@ class LockoutTest(TestCase):
         self.assertEqual(self.spr(username='zz_lock', ip_address=ip), 9)
         self.assertEqual(self.vkhid(ip, 'zz_lock', 'guess').status_code, 429)
 
-    def test_dvijnyk_u_rehistri_ne_znimaie_bloku_zhertvy(self):
-        twin = self.mk('ZZ_LOCK', 'zz.twin@example.com', self.org2, role='admin')
-        for _ in range(10):
-            self.vkhid('203.0.113.3', 'zz_lock', 'guess')
-        self.assertEqual(self.vkhid('203.0.113.4', 'zz_lock', PW).status_code, 429)
-        self.assertEqual(self.skynuty_lystom(twin, 'Dvijnyk-0512-k8').status_code, 302)
-        self.assertGreaterEqual(self.spr(username='zz_lock'), 10)
-        self.assertEqual(self.vkhid('203.0.113.4', 'zz_lock', PW).status_code, 429)
+    def test_dvijnyk_za_rehistrom_nemozhlyvyi_v_bazi(self):
+        # Раніше «ZZ_LOCK» поруч із «zz_lock» знімав блок жертви; тепер двійник не створюється (№991).
+        from django.db import IntegrityError, transaction
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.mk('ZZ_LOCK', 'zz.twin@example.com', self.org2, role='admin')
+
+    def test_lichylnyk_bez_ohliadu_na_rehistr(self):
+        # Стенд Ревізора: 12 здогадок з 12 адрес, кожна з іншим регістром логіна — раніше без блоку.
+        for i, name in enumerate(['zz_lock', 'ZZ_lock', 'zz_LOCK', 'Zz_Lock', 'ZZ_LOCK'] * 2):
+            self.vkhid(f'203.0.113.{100 + i}', name, 'guess')
+        self.assertEqual(self.vkhid('203.0.113.200', 'Zz_LoCk', PW).status_code, 429)
+        self.assertEqual(self.vkhid('203.0.113.201', 'zz_lock', PW).status_code, 429)
 
     def test_kolega_za_zamknenoiu_adresoiu_bez_skydannia(self):
         ip = '203.0.113.5'

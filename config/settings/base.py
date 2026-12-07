@@ -94,6 +94,8 @@ AXES_ENABLE_ADMIN = False  # не показуємо у Django admin
 AXES_LOCKOUT_CALLABLE = 'apps.accounts.lockout.vidpovid_blokuvannia'
 AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
 AXES_HANDLER = 'apps.accounts.lockout.AxesHandler'
+# Лічильник за логіном — без огляду на регістр (№991; лише ПІСЛЯ унікальності Lower(username)).
+AXES_USERNAME_CALLABLE = 'apps.accounts.lockout.nyzhnii_rehistr'
 
 # Історія невдалих входів. Без цього обидва журнали порожні і розслідувати
 # скарги «не можу зайти» нічим: `axes_accessattempt` чиститься при успішному

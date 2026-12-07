@@ -28,6 +28,19 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 
+def nyzhnii_rehistr(request, credentials):
+    """AXES_USERNAME_CALLABLE: лічильник блокувань за логіном без огляду на регістр.
+
+    Без цього «Victim», «victim» і «VICTIM» мали окремі лічильники — 12 здогадок з 12 адрес
+    не блокувались (Ревізор 05.12, №991). Вмикати ЛИШЕ разом з унікальністю Lower(username).
+    """
+    credentials = credentials or {}
+    imia = credentials.get(get_user_model().USERNAME_FIELD) or credentials.get('username')
+    if imia is None and request is not None:
+        imia = getattr(request, 'POST', {}).get('username')
+    return imia.strip().lower() if isinstance(imia, str) and imia.strip() else None
+
+
 def _imena_akaunta(user):
     """Як могли набрати логін цього акаунта. Точний логін — завжди; інший регістр і email — лише
     коли такий рядок не веде ні на кого іншого (логін унікальний з урахуванням регістру, email — ні)."""
@@ -70,8 +83,8 @@ class AxesHandler(AxesDatabaseHandler):
         if not username:
             return 0
         try:
-            user = get_user_model()._base_manager.filter(username=username).first()
-            imena = _imena_akaunta(user) if user else Q(username=username)
+            user = get_user_model()._base_manager.filter(username__iexact=username).first()
+            imena = _imena_akaunta(user) if user else Q(username__iexact=username)
             count, _ = AccessAttempt.objects.filter(imena, ip_address=request.axes_ip_address).delete()
         except Exception:
             # Збій прибирання не має зупиняти входи: недоприбрані рядки лише суворіші (Ревізор 05.12).
@@ -91,7 +104,7 @@ def vidpovid_blokuvannia(request, original_response=None, credentials=None):
     # Спроби під блоком axes не пише в журнал (фіксоване вікно) — слід лишаємо тут (Ревізор 05.12).
     logger.warning('axes: вхід закрито ip=%s логін=%r', ip, (username or '')[:64])
     zhyvi = AccessAttempt.objects.filter(attempt_time__gte=timezone.now() - cool_off)
-    tsi = Q(ip_address=ip) | Q(username=username) if username else Q(ip_address=ip)
+    tsi = Q(ip_address=ip) | Q(username__iexact=username) if username else Q(ip_address=ip)
     # Вікно фіксоване (AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False): спроби під блоком не
     # записуються, тож блок спадає через cool_off від останньої врахованої невдачі. Хвилину — вгору:
     # «о 20:57» при кінці о 20:57:12 привело б людину на 12 секунд раніше.
@@ -103,7 +116,7 @@ def vidpovid_blokuvannia(request, original_response=None, credentials=None):
     # знімає рядки цього логіна, а спроби інших логінів з тієї ж адреси лишаються.
     chuzhi = zhyvi.filter(ip_address=ip)
     if username:
-        chuzhi = chuzhi.exclude(username=username)
+        chuzhi = chuzhi.exclude(username__iexact=username)
     chuzhi = chuzhi.aggregate(s=Sum('failures_since_start'))['s'] or 0
     return render(request, 'accounts/lockout.html', {
         'koly': koly,
