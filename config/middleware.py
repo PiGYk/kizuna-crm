@@ -84,7 +84,7 @@ class TenantMiddleware:
             and user is not None
             and user.is_authenticated
             and not user.is_superuser
-            and getattr(user, 'organization_id', None) not in (None, subdomain_org.pk)
+            and getattr(user, 'organization_id', None) != subdomain_org.pk
         ):
             logout(request)
             return redirect('login')

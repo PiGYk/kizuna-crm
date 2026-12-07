@@ -6,7 +6,8 @@ from django.contrib.auth import login as auth_login
 from django.core import signing
 from django.core.cache import cache
 from django.core.mail import send_mail
-from django.http import HttpResponse
+from django.contrib.auth import views as auth_views
+from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse_lazy
@@ -342,6 +343,11 @@ def verify_email(request, token: str):
         verification.delete()
         return render(request, 'accounts/verify_invalid.html', {'reason': 'expired'})
 
+    # GET лише показує кнопку: автовхід за посиланням дозволяв підсунути жертві
+    # чужий токен (login-CSRF), а поштові сканери «клікали» б токен наперед.
+    if request.method != 'POST':
+        return render(request, 'accounts/verify_confirm.html', {'token': token})
+
     user = verification.user
     user.is_active = True
     user.save(update_fields=['is_active'])
@@ -350,6 +356,19 @@ def verify_email(request, token: str):
     auth_login(request, user, backend='django.contrib.auth.backends.ModelBackend')
     messages.success(request, f'Email підтверджено! Ласкаво просимо до Kizuna CRM, {user.first_name or user.username}!')
     return redirect('dashboard')
+
+
+class RateLimitedPasswordResetView(auth_views.PasswordResetView):
+    """Скидання пароля з лімітом листів: за IP і за поштою, відповідь завжди однакова."""
+
+    def form_valid(self, form):
+        email = (form.cleaned_data.get('email') or '').strip().lower()[:254]
+        ip = _client_ip(self.request)
+        if _over_limit(f'reset-rl:ip:{ip}', 5, 3600) or (
+                email and _over_limit(f'reset-rl:em:{email}', 3, 86400)):
+            logger.warning('password_reset: ліміт ip=%s', ip)
+            return HttpResponseRedirect(self.get_success_url())
+        return super().form_valid(form)
 
 
 def resend_verification(request):
