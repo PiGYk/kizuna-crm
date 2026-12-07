@@ -282,9 +282,13 @@ def invoice_create(request):
     if request.method == 'POST':
         client_id = request.POST.get('client_id')
         patient_id = request.POST.get('patient_id') or None
-        client = get_object_or_404(Client, pk=client_id)
-        patient = get_object_or_404(Patient, pk=patient_id) if patient_id else None
         org = request.organization
+        client = get_object_or_404(Client, pk=client_id, organization=org)
+        # пацієнт — лише тієї ж картки клієнта (і тієї ж організації через клієнта)
+        patient = (
+            get_object_or_404(Patient, pk=patient_id, client=client)
+            if patient_id else None
+        )
         default_doc = org.get_default_doctor(request.user) if org else request.user
         # Персональна знижка клієнта
         client_discount = client.discount_percent or 0

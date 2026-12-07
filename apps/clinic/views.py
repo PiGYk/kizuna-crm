@@ -8,6 +8,7 @@ logger = logging.getLogger(__name__)
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -420,27 +421,28 @@ def subscribe_callback(request):
                 # slow ack і без цього ловила б +30 днів за кожен дубль).
                 from apps.clinic.models import PaymentTransaction
                 from decimal import Decimal
-                _, tx_created = PaymentTransaction.objects.get_or_create(
-                    order_ref=order_ref,
-                    defaults={
-                        'organization_id': org_id,
-                        'plan_key': plan_key,
-                        'amount': Decimal(str(paid_amount)),
-                        'status': 'Approved',
-                        'raw_payload': data,
-                    },
-                )
-                if not tx_created:
-                    logger.info('WayForPay duplicate callback: ref=%s (skip)', order_ref)
-                    return JsonResponse(accept_response(order_ref))
+                with transaction.atomic():
+                    _, tx_created = PaymentTransaction.objects.get_or_create(
+                        order_ref=order_ref,
+                        defaults={
+                            'organization_id': org_id,
+                            'plan_key': plan_key,
+                            'amount': Decimal(str(paid_amount)),
+                            'status': 'Approved',
+                            'raw_payload': data,
+                        },
+                    )
+                    if not tx_created:
+                        logger.info('WayForPay duplicate callback: ref=%s (skip)', order_ref)
+                        return JsonResponse(accept_response(order_ref))
 
-                org = Organization.objects.get(pk=org_id)
-                # Подовжуємо доступ на 30 днів від сьогодні (або від поточної дати закінчення)
-                base = max(timezone.now(), org.trial_expires_at or timezone.now())
-                org.trial_expires_at = base + timedelta(days=30)
-                org.plan = plan_key
-                org.is_active = True
-                org.save(update_fields=['trial_expires_at', 'plan', 'is_active'])
+                    org = Organization.objects.get(pk=org_id)
+                    # Подовжуємо доступ на 30 днів від сьогодні (або від поточної дати закінчення)
+                    base = max(timezone.now(), org.trial_expires_at or timezone.now())
+                    org.trial_expires_at = base + timedelta(days=30)
+                    org.plan = plan_key
+                    org.is_active = True
+                    org.save(update_fields=['trial_expires_at', 'plan', 'is_active'])
             except (ValueError, Organization.DoesNotExist) as exc:
                 logger.warning('WayForPay callback parse/lookup failed: %s', exc)
                 return JsonResponse({'error': 'org not found'}, status=500)

@@ -20,10 +20,9 @@ _PHONE_RE = re.compile(r'^(\+380\d{9}|0\d{9})$')
 
 
 def _client_ip(request):
-    return (
-        request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip()
-        or request.META.get('REMOTE_ADDR', '0.0.0.0')
-    )
+    # Остання адреса XFF дописана нашим nginx; перша — підконтрольна клієнту.
+    from config.client_ip import client_ip_from_proxy
+    return client_ip_from_proxy(request) or '0.0.0.0'
 
 
 @require_POST

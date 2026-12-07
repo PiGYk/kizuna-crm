@@ -178,13 +178,23 @@ def _download_tg_file(file_id, org=None):
             return None, None
         file_path = info['result']['file_path']
         ext = file_path.rsplit('.', 1)[-1] if '.' in file_path else 'jpg'
-        resp = requests.get(
+        declared = (info['result'].get('file_size') or 0)
+        if declared > MAX_FILE_BYTES:
+            return None, None
+        # Потоково, з жорстким лімітом байтів: заявлений file_size не довіряємо.
+        with requests.get(
             f"https://api.telegram.org/file/bot{token}/{file_path}",
             timeout=30,
-        )
-        if not resp.ok:
-            return None, None
-        return ContentFile(resp.content), f'{uuid.uuid4().hex}.{ext}'
+            stream=True,
+        ) as resp:
+            if not resp.ok:
+                return None, None
+            buf = bytearray()
+            for chunk in resp.iter_content(65536):
+                buf.extend(chunk)
+                if len(buf) > MAX_FILE_BYTES:
+                    return None, None
+        return ContentFile(bytes(buf)), f'{uuid.uuid4().hex}.{ext}'
     except Exception:
         return None, None
 
@@ -2348,7 +2358,7 @@ def link_client(request, pk):
             messages.success(request, f'Чат перепривʼязано: «{previous_client}» → «{client}».')
             _send_tg(
                 chat.tg_user_id,
-                f'ℹ️ Ваш акаунт перевʼязано адміністратором на іншого клієнта: <b>{client}</b>.',
+                f'ℹ️ Ваш акаунт перевʼязано адміністратором на іншого клієнта: <b>{_esc(client)}</b>.',
                 _main_menu_keyboard(),
                 org=chat.organization,
             )

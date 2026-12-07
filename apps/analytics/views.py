@@ -518,7 +518,7 @@ def payroll_view(request):
 def _profit_cache_key(org_id, start, end, exclude_categories, exclude_expenses):
     import hashlib
     payload = repr((sorted(exclude_categories or []), sorted(exclude_expenses or [])))
-    h = hashlib.md5(payload.encode()).hexdigest()[:8]
+    h = hashlib.sha256(payload.encode()).hexdigest()
     return f'profit:{org_id}:{start.isoformat()}:{end.isoformat()}:{h}'
 
 
