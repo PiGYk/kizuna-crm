@@ -12,7 +12,7 @@ from django.core.exceptions import PermissionDenied
 _SECTIONS = {
     'telegram': ('tg:list', 'tg:list_partial', 'tg:detail', 'tg:messages', 'tg:send', 'tg:edit_message',
                  'tg:delete_message', 'tg:link', 'tg:search_clients', 'tg:search_lead_chats',
-                 'tg:toggle_staff', 'tg:invite_register'),
+                 'tg:toggle_staff', 'tg:invite_register', 'tg:mark_unread'),
     'broadcast': ('tg:broadcast_list', 'tg:broadcast_create', 'tg:broadcast_detail', 'tg:broadcast_send'),
     'analytics': ('analytics:index', 'analytics:data', 'analytics:profit', 'analytics:profit_data',
                   'analytics:usage', 'analytics:usage_data', 'analytics:payroll'),

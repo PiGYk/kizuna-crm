@@ -86,6 +86,17 @@
         </summary>
         <div class="absolute right-0 top-full mt-2 z-30 min-w-[16rem] bg-white border border-gray-200 rounded-xl shadow-lg p-2 space-y-1">
 
+          {# Непрочитане, як у Telegram: чат лишається виділеним у списку, доки його не відкриють знову (07.12.2026) #}
+          <form method="post" action="{% url 'tg:mark_unread' chat.pk %}">
+            {% csrf_token %}
+            <button type="submit"
+                    class="w-full flex items-center gap-2.5 px-2 py-2 rounded-lg text-left text-sm text-brand-dark hover:bg-gray-50">
+              <svg class="w-5 h-5 shrink-0 text-gray-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/></svg>
+              Позначити як непрочитане
+            </button>
+          </form>
+          <div class="border-t border-gray-100"></div>
+
           {# Прив'язка клієнта #}
           <div class="px-2 py-1.5">
             <div class="text-[11px] font-semibold text-gray-400 uppercase tracking-wide mb-1.5">Клієнт</div>
@@ -331,11 +342,12 @@
                   d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
           </svg>
         </button>
-        <input type="text" name="text"
+        <textarea name="text"
           id="msg-text-input"
+          rows="1"
           placeholder="Написати повідомлення…"
           autocomplete="off"
-          class="flex-1 min-w-0 border border-gray-300 rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-gold">
+          class="flex-1 min-w-0 border border-gray-300 rounded-xl px-4 py-2 text-sm leading-5 resize-none overflow-y-hidden max-h-40 focus:outline-none focus:ring-2 focus:ring-brand-gold"></textarea>
         <button type="submit"
           class="shrink-0 bg-brand-gold text-brand-dark p-3 rounded-xl text-sm font-semibold hover:brightness-95 active:opacity-80 min-w-[44px] min-h-[44px] inline-flex items-center justify-center" aria-label="Надіслати">
           <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.478 2.404a.75.75 0 0 0-.926.941l2.432 7.905H13.5a.75.75 0 0 1 0 1.5H4.984l-2.432 7.905a.75.75 0 0 0 .926.94 60.519 60.519 0 0 0 18.445-8.986.75.75 0 0 0 0-1.218A60.517 60.517 0 0 0 3.478 2.404Z"/></svg>
@@ -385,6 +397,36 @@
       document.getElementById('attach-img-preview').src = '';
       document.getElementById('attach-name').textContent = '';
     }
+
+    // Поле повідомлення як у Telegram (прохання персоналу 07.12.2026): Enter — надіслати, Shift+Enter — новий рядок,
+    // поле росте до ~7 рядків. Телефонні клавіатури часом шлють Enter без коду клавіші — тоді ловимо сам перенос рядка.
+    function tgComposer(t) {
+      if (!t || !t.form) return;
+      var shift = false;
+      function fit() {
+        t.style.height = 'auto';
+        var max = parseFloat(getComputedStyle(t).maxHeight) || 160;
+        var h = t.scrollHeight + t.offsetHeight - t.clientHeight;
+        t.style.height = Math.min(h, max) + 'px';
+        t.style.overflowY = h > max ? 'auto' : 'hidden';
+      }
+      function send() {
+        if (t.form.requestSubmit) t.form.requestSubmit();
+        else t.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      }
+      t.addEventListener('keydown', function (e) {
+        shift = e.shiftKey;
+        if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+        e.preventDefault();
+        send();
+      });
+      t.addEventListener('beforeinput', function (e) {
+        if (e.inputType === 'insertLineBreak' && !shift && !e.isComposing) { e.preventDefault(); send(); }
+      });
+      t.addEventListener('input', fit);
+      t.form.addEventListener('reset', function () { t.style.height = ''; t.style.overflowY = ''; });
+    }
+    tgComposer(document.getElementById('msg-text-input'));
     </script>
   </div>
 

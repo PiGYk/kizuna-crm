@@ -1933,6 +1933,21 @@ def chat_toggle_staff(request, pk):
     return redirect('tg:detail', pk=pk)
 
 
+@login_required
+@_require_telegram_plan
+@require_POST
+def mark_unread(request, pk):
+    """«Позначити як непрочитане», як у Telegram (прохання персоналу 07.12.2026): останнє повідомлення клієнта знову
+    непрочитане → чат виділено в списку й лічильниках, доки його не відкриють знову. Одразу до списку: відкритий чат
+    сам позначає прочитаним (chat_detail і опитування з seen=1)."""
+    chat = get_object_or_404(TelegramChat, pk=pk, organization=request.organization)
+    ostannie = chat.messages.filter(direction='in').order_by('-id').values_list('pk', flat=True).first()
+    if ostannie:
+        chat.messages.filter(pk=ostannie).update(is_read=False)
+    from django.urls import reverse
+    return redirect(reverse('tg:list') + ('?m=1' if is_mobile(request) else ''))
+
+
 # ── HTMX: повідомлення чату ──────────────────────────────────────────────────
 
 def _day_label(dt):

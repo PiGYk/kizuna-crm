@@ -14,6 +14,7 @@ urlpatterns = [
     path('<int:pk>/', views.chat_detail, name='detail'),
     path('<int:pk>/messages/', views.chat_messages, name='messages'),
     path('<int:pk>/send/', views.send_message, name='send'),
+    path('<int:pk>/unread/', views.mark_unread, name='mark_unread'),
     path('messages/<int:pk>/edit/', views.edit_message, name='edit_message'),
     path('messages/<int:pk>/delete/', views.delete_message, name='delete_message'),
     path('<int:pk>/link/', views.link_client, name='link'),

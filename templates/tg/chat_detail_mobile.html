@@ -167,16 +167,16 @@
       </svg>
     </button>
 
-    <input type="text"
-           name="text"
+    <textarea name="text"
            id="mobile-msg-input"
+           rows="1"
            placeholder="Повідомлення…"
            autocomplete="off"
            autocorrect="on"
            autocapitalize="sentences"
            enterkeyhint="send"
-           class="flex-1 min-w-0 border border-gray-300 rounded-full px-4 py-2 text-[16px] bg-gray-50 focus:outline-none focus:border-brand-gold focus:bg-white"
-           style="max-height: 40px;">
+           class="flex-1 min-w-0 border border-gray-300 rounded-[20px] px-4 py-2 text-[16px] leading-[22px] bg-gray-50 resize-none overflow-y-hidden focus:outline-none focus:border-brand-gold focus:bg-white"
+           style="max-height: 128px;"></textarea>
 
     <button type="submit"
             class="tg-mobile-tap bg-brand-gold text-brand-dark rounded-full shrink-0 active:opacity-80"
@@ -201,6 +201,17 @@
   <div class="tg-mobile-sheet-handle"></div>
   <div class="px-4 py-3 border-b border-gray-100 text-sm font-semibold text-brand-dark">Опції чату</div>
   <div class="tg-mobile-sheet-body py-2">
+
+    {# Непрочитане, як у Telegram: чат лишається виділеним у списку, доки його не відкриють знову (07.12.2026) #}
+    <form method="post" action="{% url 'tg:mark_unread' chat.pk %}?m=1" class="block border-b border-gray-100">
+      {% csrf_token %}
+      <button type="submit"
+              class="w-full flex items-center gap-3 px-5 py-3 text-left active:bg-gray-100"
+              style="min-height: 48px;">
+        <svg class="w-6 h-6 shrink-0 text-gray-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75"/></svg>
+        <span class="flex-1 text-sm text-brand-dark">Позначити як непрочитане</span>
+      </button>
+    </form>
 
     {% if user.role == 'admin' %}
     <!-- Staff toggle (лише адмін) -->
@@ -440,6 +451,36 @@ function tgClearAttach() {
   if (img) { img.classList.add('hidden'); img.src = ''; }
   if (name) name.textContent = '';
 }
+
+// Поле повідомлення як у Telegram (прохання персоналу 07.12.2026): Enter — надіслати, Shift+Enter — новий рядок,
+// поле росте до ~5 рядків. Телефонні клавіатури часом шлють Enter без коду клавіші — тоді ловимо сам перенос рядка.
+function tgComposer(t) {
+  if (!t || !t.form) return;
+  var shift = false;
+  function fit() {
+    t.style.height = 'auto';
+    var max = parseFloat(getComputedStyle(t).maxHeight) || 128;
+    var h = t.scrollHeight + t.offsetHeight - t.clientHeight;
+    t.style.height = Math.min(h, max) + 'px';
+    t.style.overflowY = h > max ? 'auto' : 'hidden';
+  }
+  function send() {
+    if (t.form.requestSubmit) t.form.requestSubmit();
+    else t.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  }
+  t.addEventListener('keydown', function (e) {
+    shift = e.shiftKey;
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    send();
+  });
+  t.addEventListener('beforeinput', function (e) {
+    if (e.inputType === 'insertLineBreak' && !shift && !e.isComposing) { e.preventDefault(); send(); }
+  });
+  t.addEventListener('input', fit);
+  t.form.addEventListener('reset', function () { t.style.height = ''; t.style.overflowY = ''; });
+}
+tgComposer(document.getElementById('mobile-msg-input'));
 
 // ════════════════════════════════════════════════════════════════════════
 // Link-client search
