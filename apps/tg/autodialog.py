@@ -613,6 +613,7 @@ def _create_booking(chat, collected: dict):
     reason = (collected.get('reason') or '').strip()[:400]
     with transaction.atomic():
         client = Client.objects.filter(organization=org, phone=phone).first()
+        phone_matched = client is not None
         if client is None:
             client = Client.objects.create(
                 organization=org,
@@ -640,16 +641,24 @@ def _create_booking(chat, collected: dict):
             notes=notes,
             source=Appointment.Source.TELEGRAM,
         )
-        chat.client = client
-        chat.last_message_at = timezone.now()
-        chat.save(update_fields=['client', 'last_message_at'])
+        # Номер зі слів співрозмовника не доводить, що він — наявний клієнт: чат до чужої
+        # картки не привʼязуємо (історія й PDF), запис лишається, персонал вирішує (№973).
+        if phone_matched and chat.client_id != client.pk:
+            chat.last_message_at = timezone.now()
+            chat.save(update_fields=['last_message_at'])
+        else:
+            chat.client = client
+            chat.last_message_at = timezone.now()
+            chat.save(update_fields=['client', 'last_message_at'])
 
     _notify_staff(
         chat,
         (_SURGERY_CONSULT_SHORT + ' ' if _is_surgery(collected) else '')
         + f'✅ Клієнт записався сам: {last_name} {first_name} ({phone}), '
         f'🐾 {pet_name} — {starts_at.strftime("%d.%m о %H:%M")}'
-        + (f'. Звернення: {reason}' if reason else ''),
+        + (f'. Звернення: {reason}' if reason else '')
+        + ('\n⚠️ Номер збігся з наявним клієнтом — чат НЕ привʼязано автоматично; '
+           'перевірте й привʼяжіть вручну.' if phone_matched and chat.client_id != client.pk else ''),
     )
     logger.info('autodialog: booked appointment %s for chat %s', appointment.pk, chat.pk)
     return starts_at, None

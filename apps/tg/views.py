@@ -577,8 +577,17 @@ def _webhook_process(request, org, data):
             tg_message_id=incoming_msg_id,
         )
         # Якщо чат у онбордингу на кроці ask_contact — підхоплюємо номер і ведемо далі.
+        # Лише СВІЙ контакт (contact.user_id == from.id): чужу візитку не приймаємо —
+        # інакше номер чужого клієнта прив'язував би чат до його картки (Ревізор 04.12, №973).
         if (chat.onboarding_state or {}).get('step') == 'ask_contact':
-            reply_text, reply_markup = _onboarding_handle_contact(chat, contact)
+            if contact.get('user_id') != tg_user_id:
+                reply_text, reply_markup = (
+                    'Це не ваш номер. Натисніть кнопку «📱 Поділитися номером» нижче — '
+                    'вона надішле саме ваш номер.',
+                    _request_contact_keyboard(),
+                )
+            else:
+                reply_text, reply_markup = _onboarding_handle_contact(chat, contact)
             _send_tg(tg_user_id, reply_text, reply_markup, org=chat.organization)
             TelegramMessage.objects.create(
                 chat=chat,
@@ -1386,17 +1395,17 @@ def _onboarding_finish(chat, species_code):
         )
 
     with transaction.atomic():
-        # Пробуємо знайти існуючого клієнта по телефону в межах орг — щоб не дублювати.
-        client = Client.objects.filter(
+        # НЕ зливаємо з наявним клієнтом за номером: прив'язка чату відкриває історію й PDF
+        # чужої картки. Завжди нова картка; збіг номера — заявка персоналу на link_client (№973).
+        dup = Client.objects.filter(
             organization=chat.organization, phone=phone,
-        ).first()
-        if client is None:
-            client = Client.objects.create(
-                organization=chat.organization,
-                first_name=first_name,
-                last_name=last_name,
-                phone=phone,
-            )
+        ).order_by('pk').first()
+        client = Client.objects.create(
+            organization=chat.organization,
+            first_name=first_name,
+            last_name=last_name,
+            phone=phone,
+        )
         patient = Patient.objects.create(
             client=client,
             name=pet_name,
@@ -1412,7 +1421,12 @@ def _onboarding_finish(chat, species_code):
         from .broadcast_tasks import notify_staff_new_message_task
         notify_staff_new_message_task.delay(
             chat.pk,
-            f'🆕 Нова реєстрація: {last_name} {first_name} ({phone}), 🐾 {pet_name}',
+            f'🆕 Нова реєстрація: {last_name} {first_name} ({phone}), 🐾 {pet_name}'
+            + (
+                f'\n⚠️ Номер уже є в картці «{dup}» (id {dup.pk}) — автоматично НЕ злито. '
+                f'Якщо це та сама людина, перепривʼяжіть чат вручну (кнопка привʼязки клієнта).'
+                if dup else ''
+            ),
         )
     except Exception as exc:
         logger.warning('onboarding notify_staff dispatch failed: %s', exc)
