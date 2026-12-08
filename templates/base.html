@@ -9,23 +9,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
   <link rel="icon" type="image/png" sizes="16x16" href="{% static 'img/favicon-16.png' %}">
   <link rel="apple-touch-icon" sizes="180x180" href="{% static 'img/favicon-apple.png' %}">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              dark:   '{{ clinic.sidebar_color|default:"#12100F" }}',
-              gold:   '{{ clinic.primary_color|default:"#DEAA01" }}',
-              cream:  '#FFF7F3',
-              muted:  '#2a2624',
-            }
-          }
-        }
-      }
-    }
-  </script>
+  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+  <style>:root { --brand-dark: {{ clinic.sidebar_color|default:"#12100F" }}; --brand-gold: {{ clinic.primary_color|default:"#DEAA01" }}; }</style>
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
