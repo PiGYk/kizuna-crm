@@ -9,8 +9,6 @@
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
   <link rel="icon" type="image/png" sizes="16x16" href="{% static 'img/favicon-16.png' %}">
   <link rel="apple-touch-icon" sizes="180x180" href="{% static 'img/favicon-apple.png' %}">
-  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
-  <style>:root { --brand-dark: {{ clinic.sidebar_color|default:"#12100F" }}; --brand-gold: {{ clinic.primary_color|default:"#DEAA01" }}; }</style>
   <script src="https://unpkg.com/htmx.org@1.9.12"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"></script>
@@ -44,6 +42,8 @@
     .kz-fon input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=color]):not(.bg-transparent):not(.bg-red-50):not(.bg-blue-50),
     .kz-fon select,.kz-fon textarea,.kz-fon .ql-container{background-color:var(--kz-field)}
   </style>
+  <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
+  <style>:root { --brand-dark: {{ clinic.sidebar_color|default:"#12100F" }}; --brand-gold: {{ clinic.primary_color|default:"#DEAA01" }}; }</style>
 </head>
 {# spellcheck=false: браузер перевіряв українські тексти чужим словником і підкреслював усе червоним (ANVAR 02.11) #}
 {% with pal=clinic.page_palette %}<body class="bg-brand-cream text-brand-dark{% if pal %} kz-fon{% endif %}"{% if pal %} style="--kz-page:{{ pal.page }};--kz-card:{{ pal.card }};--kz-muted:{{ pal.muted }};--kz-field:{{ pal.field }}"{% endif %} spellcheck="false">{% endwith %}
