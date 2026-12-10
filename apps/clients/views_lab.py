@@ -138,16 +138,21 @@ def _extra_for_print(lab):
 
 def render_lab_pdf(request, lab):
     """PDF бланку — один для «Друк» і для відправки в Telegram (apps/tg/views.py: send_lab_pdf)."""
+    return lab_pdf_bytes(lab, request.organization, request.build_absolute_uri('/'))
+
+
+def lab_pdf_bytes(lab, clinic, base_url):
+    """Той самий PDF без запиту людини — для кнопки «🔬 Аналізи» в боті клініки (apps/tg/views.py)."""
     from pathlib import Path
     from django.conf import settings
     from weasyprint import HTML
     html = render_to_string('clients/lab_pdf.html', {
-        'lab': lab, 'patient': lab.patient, 'clinic': request.organization, 'rows': lab.rows_with_flags(),
+        'lab': lab, 'patient': lab.patient, 'clinic': clinic, 'rows': lab.rows_with_flags(),
         'x': _extra_for_print(lab),
         'descriptive': lab.panel in DESCRIPTIVE,
         'font_dir': (Path(settings.BASE_DIR) / 'static' / 'fonts' / 'fixel').as_uri(),
     })
-    return HTML(string=html, base_url=request.build_absolute_uri('/'), url_fetcher=bezpechnyi_fetcher).write_pdf()
+    return HTML(string=html, base_url=base_url, url_fetcher=bezpechnyi_fetcher).write_pdf()
 
 
 @login_required

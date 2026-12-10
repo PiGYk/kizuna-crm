@@ -952,21 +952,53 @@ def _pet_action(chat, patient, action):
 
 
 def _cmd_analyses_for_pet(chat, patient):
-    analyses = patient.analyses.order_by('-date')[:5]
-    if not analyses:
+    """П'ять найсвіжіших аналізів: бланки з CRM (біохімія, ЗАК, сеча… — той самий PDF, що «Відправити в Telegram») і фото
+    аналізів; старіші йдуть першими, щоб найсвіжіший лишився внизу чату. До 10.12 кнопка бачила лише фото, і власниця
+    Шелдона, якій уже надіслали біохімію й ЗАК, отримала «Аналізів поки немає» (Катя 10.12: «щоб протоколи відправлялись»)."""
+    labs = [('lab', lab.date, lab.created_at, lab) for lab in patient.lab_results.order_by('-date', '-pk')[:5]]
+    photos = [('photo', a.date, a.created_at, a) for a in patient.analyses.order_by('-date', '-pk')[:5]]
+    items = sorted(labs + photos, key=lambda it: (it[1], it[2]))[-5:]
+    if not items:
         return f'Аналізів для {patient.name} поки немає 🔬', _main_menu_keyboard()
-    # надсилаємо фото одне за одним, перший з клавіатурою
-    tg_id = chat.tg_user_id
-    for i, a in enumerate(analyses):
-        photo_path = settings.MEDIA_ROOT / a.image.name
-        caption = f'🔬 {a.title}\n📅 {a.date:%d.%m.%Y}'
-        if a.notes:
-            caption += f'\n📝 {a.notes}'
-        result = _send_tg_photo(tg_id, str(photo_path), caption, org=chat.organization)
-        if not result.get('ok'):
-            _send_tg(tg_id, f'⚠️ Не вдалось надіслати: {a.title}', org=chat.organization)
-    # після всіх фото — повернути головне меню
-    return f'Надіслано {len(analyses)} аналіз(и) для {patient.name}', _main_menu_keyboard()
+    tg_id, org = chat.tg_user_id, chat.organization
+    sent = 0
+    for kind, _date, _created, item in items:
+        if kind == 'lab':
+            name, ok = item.display_title, _send_lab_to_chat(chat, patient, item)
+        else:
+            caption = f'🔬 {html.escape(item.title)}\n📅 {item.date:%d.%m.%Y}'
+            if item.notes:
+                caption += f'\n📝 {html.escape(item.notes)}'
+            name = item.title
+            ok = _send_tg_photo(tg_id, str(settings.MEDIA_ROOT / item.image.name), caption, org=org).get('ok')
+        if ok:
+            sent += 1
+        else:
+            _send_tg(tg_id, f'⚠️ Не вдалось надіслати: {html.escape(name)}', org=org)
+    if not sent:
+        return f'⚠️ Не вдалось надіслати аналізи для {patient.name}. Напишіть нам — надішлемо вручну.', _main_menu_keyboard()
+    return f'Надіслано {sent} аналіз(и) для {patient.name}', _main_menu_keyboard()
+
+
+def _send_lab_to_chat(chat, patient, lab):
+    """Бланк аналізу PDF-кою в чат клієнта; у чаті CRM лягає «[PDF] …», як при ручній відправці (send_lab_pdf)."""
+    from apps.clients.views_lab import lab_pdf_bytes
+    caption = f'{lab.display_title} · {patient.name} · {lab.date:%d.%m.%Y}'
+    try:
+        pdf_bytes = lab_pdf_bytes(lab, chat.organization, _get_base_url())
+        result = _send_tg_document(chat.tg_user_id, pdf_bytes, f'analiz-{patient.name}-{lab.date:%d%m%Y}.pdf',
+                                   html.escape(f'🔬 {caption}'), org=chat.organization)
+    except Exception:
+        logger.exception('Бланк аналізу %s ботом не пішов', lab.pk)
+        return False
+    if not result.get('ok'):
+        logger.warning('Бланк аналізу %s ботом не пішов: %s', lab.pk, result.get('description'))
+        return False
+    TelegramMessage.objects.create(
+        chat=chat, direction=TelegramMessage.Direction.OUT, text=f'[PDF] {caption}',
+        tg_message_id=result.get('result', {}).get('message_id'), is_read=True,
+    )
+    return True
 
 
 def _cmd_treatment_for_pet(chat, patient):
