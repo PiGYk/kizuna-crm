@@ -42,14 +42,21 @@
         <label class="block text-xs text-gray-500 mb-1">
           Пароль (токен — НЕ ваш пароль від CRM!)
         </label>
+        {% if new_token %}
         <div class="flex gap-2">
-          <input type="text" value="{{ cdt.token }}" readonly id="cdv-token"
+          <input type="text" value="{{ new_token }}" readonly id="cdv-token"
                  class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50 font-mono">
-          <button type="button" onclick="copyVal('cdv-token')"
+          <button type="button" onclick="copyVal(cdv-token)"
                   class="px-3 py-2 bg-gray-100 text-gray-700 rounded-lg text-xs hover:bg-gray-200">
             Копіювати
           </button>
         </div>
+        <p class="text-xs text-red-600 mt-1">Токен показано один раз — скопіюйте зараз, пізніше його не побачити.</p>
+        {% elif has_token %}
+        <p class="text-sm text-gray-600">Токен створено й прихований (зберігається лише хеш). Загубили — згенеруйте новий нижче.</p>
+        {% else %}
+        <p class="text-sm text-gray-600">Токена ще немає — натисніть «Згенерувати» нижче.</p>
+        {% endif %}
       </div>
     </div>
 
@@ -58,7 +65,7 @@
       {% csrf_token %}
       <button type="submit"
               class="text-xs text-red-500 hover:text-red-700 font-medium">
-        ↻ Згенерувати новий токен
+        ↻ Згенерувати {% if has_token %}новий {% endif %}токен
       </button>
     </form>
   </div>

@@ -4,6 +4,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
 
+from apps.utils.secretbox import EncryptedCharField
 from .uploads import org_logo_path
 
 
@@ -158,18 +159,18 @@ class Organization(models.Model):
     )
 
     # --- Інтеграції ---
-    telegram_bot_token = models.CharField(
-        'Telegram Bot Token', max_length=200, blank=True, default='',
+    telegram_bot_token = EncryptedCharField(
+        'Telegram Bot Token', max_length=600, blank=True, default='',
         help_text='Отримати у @BotFather. Наприклад: 123456:ABC-DEF...',
     )
-    checkbox_license_key = models.CharField(
-        'Checkbox License Key', max_length=100, blank=True, default='',
+    checkbox_license_key = EncryptedCharField(
+        'Checkbox License Key', max_length=600, blank=True, default='',
     )
-    checkbox_pin = models.CharField(
-        'Checkbox PIN', max_length=20, blank=True, default='',
+    checkbox_pin = EncryptedCharField(
+        'Checkbox PIN', max_length=600, blank=True, default='',
     )
-    webhook_secret = models.CharField(
-        'Telegram Webhook Secret', max_length=256, blank=True, default='',
+    webhook_secret = EncryptedCharField(
+        'Telegram Webhook Secret', max_length=800, blank=True, default='',
         help_text='Автоматично генерується при реєстрації webhook. Не змінювати вручну.',
     )
 

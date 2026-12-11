@@ -234,7 +234,9 @@
     {% endif %}
     <div class="text-xs text-white/60 mb-0.5">{{ user.get_full_name|default:user.username }}</div>
     <div class="text-xs text-brand-gold mb-3">{{ user.get_role_display }}</div>
+    {% if user.role == 'admin' %}
     <a href="{% url 'carddav_setup' %}" class="block text-xs text-white/50 hover:text-brand-gold mb-2 transition-colors">📱 Контакти на телефон</a>
+    {% endif %}
     <a href="{% url 'accounts:logout' %}" class="text-xs text-white/50 hover:text-red-400 transition-colors">Вийти</a>
   </div>
 </aside>

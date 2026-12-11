@@ -1,7 +1,7 @@
 """HTTP Basic Auth для CardDAV endpoints.
 
 Не використовуємо session-auth бо телефон не має cookies.
-Password = CardDAVToken.token (не основний пароль).
+Password = CardDAVToken (у БД — sha256-хеш) (не основний пароль).
 """
 import base64
 from functools import wraps
@@ -50,9 +50,8 @@ def carddav_auth(view_func):
         except CardDAVToken.DoesNotExist:
             return _unauthorized()
 
-        # Constant-time compare щоб не light timing-attacks
-        import hmac
-        if not hmac.compare_digest(cdt.token, token):
+        # Порівняння хеша (constant-time) — відкритий токен у БД не зберігається
+        if not cdt.matches(token) or not user.is_admin():
             return _unauthorized()
 
         # Перевірка username у URL (захист від cross-user)
