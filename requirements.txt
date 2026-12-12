@@ -1,11 +1,11 @@
-Django>=4.2,<5.0
+Django>=5.2,<5.3
 psycopg2-binary
 django-htmx
 whitenoise
 python-decouple
 openpyxl
-Pillow
-WeasyPrint
+Pillow==12.3.0
+WeasyPrint==69.0
 gunicorn
 requests
 celery[redis]>=5.3
