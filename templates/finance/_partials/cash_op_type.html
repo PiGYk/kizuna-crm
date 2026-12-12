@@ -1,0 +1,78 @@
+{% comment %}
+Вибір типу касової операції — один для ПК і телефона (Олег 12.12: «меню вилучення логічно, а не просто додати кнопку»).
+Групи за дією в порядку частоти: вилучення → переказ → внесення. На ширшому екрані ліворуч завжди готівка, праворуч картка.
+Колір вибраного — як у плашки цього типу в списку операцій (cash_operations.html). Типового вибору нема: гроші — свідомий вибір.
+{% endcomment %}
+<style>
+  .op-type-group + .op-type-group { margin-top: 14px; }
+  .op-type-head { margin: 0 0 6px; font-size: 11px; line-height: 1.2; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; color: #6b7280; }
+  .op-type-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  @media (min-width: 640px) { .op-type-grid { grid-template-columns: 1fr 1fr; } }
+  .op-type-opt { position: relative; display: block; cursor: pointer; }
+  .op-type-opt input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .op-type-opt > span { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 12px; border: 1px solid #e5e7eb;
+    border-radius: 12px; background: #fff; color: #374151; font-size: 15px; line-height: 1.25;
+    transition: background-color .12s, border-color .12s, color .12s; }
+  @media (min-width: 640px) { .op-type-opt > span { font-size: 14px; } }
+  .op-type-opt .op-ic { width: 20px; height: 20px; flex-shrink: 0; color: #9ca3af; }
+  .op-type-opt .op-check { width: 18px; height: 18px; margin-left: auto; flex-shrink: 0; visibility: hidden; }
+  @media (hover: hover) { .op-type-opt:hover > span { background: #f9fafb; } }
+  .op-type-opt input:focus-visible + span { outline: 2px solid var(--brand-gold, #DEAA01); outline-offset: 2px; }
+  .op-type-opt input:checked + span { font-weight: 600; }
+  .op-type-opt input:checked + span .op-ic { color: currentColor; }
+  .op-type-opt input:checked + span .op-check { visibility: visible; }
+  .op-out input:checked + span { background: rgb(254 226 226); border-color: rgb(252 165 165); color: rgb(185 28 28); }
+  .op-c2k input:checked + span { background: rgb(219 234 254); border-color: rgb(147 197 253); color: rgb(30 64 175); }
+  .op-k2c input:checked + span { background: rgb(220 252 231); border-color: rgb(134 239 172); color: rgb(22 101 52); }
+  .op-in input:checked + span { background: rgb(254 249 195); border-color: rgb(253 224 71); color: rgb(133 77 14); }
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="op-ic-gotivka" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>
+  </symbol>
+  <symbol id="op-ic-kartka" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6.5 15h4"/>
+  </symbol>
+  <symbol id="op-ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 13l4 4L19 7"/>
+  </symbol>
+</svg>
+{% with cur=form.type.value %}
+<div role="radiogroup" aria-label="Тип операції">
+  <div class="op-type-group">
+    <p class="op-type-head">Вилучення</p>
+    <div class="op-type-grid">
+      <label class="op-type-opt op-out">
+        <input type="radio" name="type" value="withdrawal"{% if cur == 'withdrawal' %} checked{% endif %}>
+        <span><svg class="op-ic"><use href="#op-ic-gotivka"/></svg>З каси<svg class="op-check"><use href="#op-ic-check"/></svg></span>
+      </label>
+      <label class="op-type-opt op-out">
+        <input type="radio" name="type" value="card_withdrawal"{% if cur == 'card_withdrawal' %} checked{% endif %}>
+        <span><svg class="op-ic"><use href="#op-ic-kartka"/></svg>З картки<svg class="op-check"><use href="#op-ic-check"/></svg></span>
+      </label>
+    </div>
+  </div>
+  <div class="op-type-group">
+    <p class="op-type-head">Переказ</p>
+    <div class="op-type-grid">
+      <label class="op-type-opt op-c2k">
+        <input type="radio" name="type" value="cash_to_card"{% if cur == 'cash_to_card' %} checked{% endif %}>
+        <span><svg class="op-ic"><use href="#op-ic-gotivka"/></svg>З каси на картку<svg class="op-check"><use href="#op-ic-check"/></svg></span>
+      </label>
+      <label class="op-type-opt op-k2c">
+        <input type="radio" name="type" value="card_to_cash"{% if cur == 'card_to_cash' %} checked{% endif %}>
+        <span><svg class="op-ic"><use href="#op-ic-kartka"/></svg>З картки в касу<svg class="op-check"><use href="#op-ic-check"/></svg></span>
+      </label>
+    </div>
+  </div>
+  <div class="op-type-group">
+    <p class="op-type-head">Внесення</p>
+    <div class="op-type-grid">
+      <label class="op-type-opt op-in">
+        <input type="radio" name="type" value="deposit"{% if cur == 'deposit' %} checked{% endif %}>
+        <span><svg class="op-ic"><use href="#op-ic-gotivka"/></svg>В касу<svg class="op-check"><use href="#op-ic-check"/></svg></span>
+      </label>
+    </div>
+  </div>
+</div>
+{% endwith %}

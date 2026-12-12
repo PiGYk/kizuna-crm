@@ -64,6 +64,7 @@ class CashOperationForm(forms.ModelForm):
             'date': forms.DateInput(format='%Y-%m-%d', attrs={'class': _tw, 'type': 'date'}),
             'description': forms.TextInput(attrs={'class': _tw, 'placeholder': 'Коментар (необов\'язково)'}),
         }
+        error_messages = {'type': {'required': 'Вибери тип операції.'}}
 
 
 class ConsumablesForm(forms.ModelForm):

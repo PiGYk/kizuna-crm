@@ -219,13 +219,14 @@ class Expense(models.Model):
 
 
 class CashOperation(models.Model):
+    # Порядок і слова — як у виборі типу (finance/_partials/cash_op_type.html): вилучення → переказ → внесення (Олег 12.12.2026)
     class OperationType(models.TextChoices):
-        DEPOSIT = 'deposit', 'Внесення в касу'
         WITHDRAWAL = 'withdrawal', 'Вилучення з каси'
-        # одразу з рахунку, без «картка → готівка» + «вилучення» двома записами (Олег 12.12.2026)
+        # одразу з рахунку, без «картка → готівка» + «вилучення» двома записами
         CARD_WITHDRAWAL = 'card_withdrawal', 'Вилучення з картки'
-        CARD_TO_CASH = 'card_to_cash', 'Картка → Готівка'
-        CASH_TO_CARD = 'cash_to_card', 'Готівка → Картка'
+        CASH_TO_CARD = 'cash_to_card', 'Переказ з каси на картку'
+        CARD_TO_CASH = 'card_to_cash', 'Переказ з картки в касу'
+        DEPOSIT = 'deposit', 'Внесення в касу'
 
     type = models.CharField('Тип', max_length=15, choices=OperationType.choices)
     amount = models.DecimalField('Сума', max_digits=12, decimal_places=2)

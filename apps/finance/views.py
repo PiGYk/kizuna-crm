@@ -148,9 +148,8 @@ def cash_operations(request):
     # Без фільтра — поточний місяць.
     period_ops = ops if (date_from or date_to) else ops.filter(date__gte=timezone.localdate().replace(day=1))
     sums = dict(period_ops.values('type').annotate(t=Sum('amount')).values_list('type', 't'))
-    movement = [(label, sums.get(key) or Decimal('0')) for key, label in (
-        ('card_to_cash', 'Картка → готівка'), ('cash_to_card', 'Готівка → картка'),
-        ('deposit', 'Внесення'), ('withdrawal', 'Вилучення з каси'), ('card_withdrawal', 'Вилучення з картки'))]
+    # назви й порядок — ті самі, що у виборі типу операції (Олег 12.12)
+    movement = [(label, sums.get(key) or Decimal('0')) for key, label in CashOperation.OperationType.choices]
     # депозити клієнтів за той самий період (ANVAR 04.11.2026) — гроші клієнтів у касі, не прибуток
     from apps.billing.models import ClientDeposit
     dep_ops = ClientDeposit.objects.filter(organization=request.organization)
