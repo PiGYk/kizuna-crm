@@ -67,6 +67,13 @@
             💵→💳 Гот→К
           </span>
         </label>
+        <label class="col-span-2">
+          <input type="radio" name="type" value="card_withdrawal" class="hidden peer"
+                 {% if form.type.value == "card_withdrawal" %}checked{% endif %}>
+          <span class="block text-center px-3 py-2.5 rounded-xl text-sm border border-gray-200 bg-white peer-checked:bg-red-100 peer-checked:border-red-300 peer-checked:text-red-700">
+            ➖💳 Вилучення з картки
+          </span>
+        </label>
       </div>
       {% if form.type.errors %}<p class="text-red-500 text-xs mt-1">{{ form.type.errors.0 }}</p>{% endif %}
     </div>

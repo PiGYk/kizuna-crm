@@ -150,7 +150,7 @@ def cash_operations(request):
     sums = dict(period_ops.values('type').annotate(t=Sum('amount')).values_list('type', 't'))
     movement = [(label, sums.get(key) or Decimal('0')) for key, label in (
         ('card_to_cash', 'Картка → готівка'), ('cash_to_card', 'Готівка → картка'),
-        ('deposit', 'Внесення'), ('withdrawal', 'Вилучення'))]
+        ('deposit', 'Внесення'), ('withdrawal', 'Вилучення з каси'), ('card_withdrawal', 'Вилучення з картки'))]
     # депозити клієнтів за той самий період (ANVAR 04.11.2026) — гроші клієнтів у касі, не прибуток
     from apps.billing.models import ClientDeposit
     dep_ops = ClientDeposit.objects.filter(organization=request.organization)
@@ -360,6 +360,7 @@ def report_data(request):
     cash_to_card = cash_ops.filter(type='cash_to_card').aggregate(t=Sum('amount'))['t'] or Decimal('0')
     deposits = cash_ops.filter(type='deposit').aggregate(t=Sum('amount'))['t'] or Decimal('0')
     withdrawals = cash_ops.filter(type='withdrawal').aggregate(t=Sum('amount'))['t'] or Decimal('0')
+    card_withdrawals = cash_ops.filter(type='card_withdrawal').aggregate(t=Sum('amount'))['t'] or Decimal('0')
 
     # Графік: доходи vs витрати по днях
     delta = (end - start).days + 1
@@ -449,6 +450,7 @@ def report_data(request):
             'cash_to_card': float(cash_to_card),
             'deposits': float(deposits),
             'withdrawals': float(withdrawals),
+            'card_withdrawals': float(card_withdrawals),
         },
         'by_category': [
             {'name': f"{c['category__icon'] or ''} {c['category__name']}".strip(),

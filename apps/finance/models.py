@@ -92,11 +92,13 @@ def calculate_balances(org=None):
         cash_to_card=Sum('amount', filter=Q(type='cash_to_card')),
         deposits=Sum('amount', filter=Q(type='deposit')),
         withdrawals=Sum('amount', filter=Q(type='withdrawal')),
+        card_withdrawals=Sum('amount', filter=Q(type='card_withdrawal')),
     )
     card_to_cash = cash_agg['card_to_cash'] or zero
     cash_to_card = cash_agg['cash_to_card'] or zero
     deposits = cash_agg['deposits'] or zero
     withdrawals = cash_agg['withdrawals'] or zero
+    card_withdrawals = cash_agg['card_withdrawals'] or zero
 
     # депозити клієнтів (ANVAR 04.11.2026): внесене наперед — у касі одразу, повернуте — виходить.
     # Оплата рахунку «з депозиту» нових грошей не додає (спосіб deposit вище не рахується).
@@ -112,7 +114,8 @@ def calculate_balances(org=None):
 
     cash = (fs.initial_cash + income_cash - expense_cash + card_to_cash - cash_to_card + deposits - withdrawals
             + client_dep_cash)
-    card = fs.initial_card + income_card - expense_card - card_to_cash + cash_to_card + client_dep_card
+    card = (fs.initial_card + income_card - expense_card - card_to_cash + cash_to_card - card_withdrawals
+            + client_dep_card)
 
     return {'cash': cash, 'card': card}
 
@@ -219,6 +222,8 @@ class CashOperation(models.Model):
     class OperationType(models.TextChoices):
         DEPOSIT = 'deposit', 'Внесення в касу'
         WITHDRAWAL = 'withdrawal', 'Вилучення з каси'
+        # одразу з рахунку, без «картка → готівка» + «вилучення» двома записами (Олег 12.12.2026)
+        CARD_WITHDRAWAL = 'card_withdrawal', 'Вилучення з картки'
         CARD_TO_CASH = 'card_to_cash', 'Картка → Готівка'
         CASH_TO_CARD = 'cash_to_card', 'Готівка → Картка'
 
