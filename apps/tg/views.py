@@ -2933,14 +2933,24 @@ def broadcast_send(request, pk):
     return redirect('tg:broadcast_detail', pk=pk)
 
 
+def _bez_avatarky():
+    """Аватарки нема — 204 з кешем браузера на 10 хв. <img> так само падає в onerror → літера."""
+    return HttpResponse(status=204, headers={'Cache-Control': 'private, max-age=600'})
+
+
 @login_required
 def chat_avatar(request, pk):
-    """Проксі аватарки з Telegram — щоб не світити токен бота у браузері."""
+    """Проксі аватарки з Telegram — щоб не світити токен бота у браузері.
+
+    Нема або Telegram не віддав — 204, не 404 (17.12.2026): стрічка чатів просить аватарки на кожному
+    оновленні, і 404 застарілих file_id з однієї адреси склались у бан fail2ban `nginx-4xx-flood`
+    (25 за 2 хв) — клініку на годину відрізало від CRM. Невдача теж кешується: інакше кожне оновлення
+    знову йшло в Telegram (до 25 с на запит)."""
     from django.core.cache import cache
 
     chat = get_object_or_404(TelegramChat, pk=pk, organization=request.organization)
     if not chat.avatar_file_id:
-        return HttpResponse(status=404)
+        return _bez_avatarky()
 
     cache_key = f'tg_avatar_{chat.pk}_{chat.avatar_file_id}'
     cached = cache.get(cache_key)
@@ -2950,6 +2960,9 @@ def chat_avatar(request, pk):
             content_type=cached['content_type'],
             headers={'Cache-Control': 'public, max-age=86400'},
         )
+    miss_key = f'tg_avatar_miss_{chat.pk}_{chat.avatar_file_id}'
+    if cache.get(miss_key):
+        return _bez_avatarky()
 
     token = _get_token(chat.organization)
     try:
@@ -2959,7 +2972,13 @@ def chat_avatar(request, pk):
             timeout=10,
         ).json()
         if not info.get('ok'):
-            return HttpResponse(status=404)
+            if info.get('error_code') == 400:
+                # «wrong file_id»: фото змінили чи прибрали. Стираємо — стрічка перестане його просити,
+                # а наступне повідомлення клієнта підтягне свіже (_fetch_avatar_file_id у вебхуку).
+                TelegramChat._base_manager.filter(
+                    pk=chat.pk, avatar_file_id=chat.avatar_file_id).update(avatar_file_id='')
+            cache.set(miss_key, 1, timeout=600)
+            return _bez_avatarky()
         file_path = info['result']['file_path']
         resp = requests.get(
             f"https://api.telegram.org/file/bot{token}/{file_path}",
@@ -2967,7 +2986,8 @@ def chat_avatar(request, pk):
             stream=True,
         )
         if not resp.ok:
-            return HttpResponse(status=404)
+            cache.set(miss_key, 1, timeout=600)
+            return _bez_avatarky()
         data = resp.content
         content_type = resp.headers.get('Content-Type', 'image/jpeg')
         cache.set(cache_key, {
@@ -2980,4 +3000,5 @@ def chat_avatar(request, pk):
             headers={'Cache-Control': 'public, max-age=86400'},
         )
     except Exception:
-        return HttpResponse(status=404)
+        cache.set(miss_key, 1, timeout=600)
+        return _bez_avatarky()
