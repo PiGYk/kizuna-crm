@@ -234,7 +234,7 @@ class PatientDetailView(LoginRequiredMixin, DetailView):
         ctx['visit_form'] = VisitForm(initial={'doctor': default_doc}, org=org)
         ctx['vaccine_form'] = VaccineForm(initial={'doctor': default_doc}, org=org)
         ctx['analysis_form'] = AnalysisForm(initial={'date': date.today()})
-        ctx['weight_form'] = WeightForm(initial={'date': date.today()})
+        ctx['weight_form'] = WeightForm(initial={'date': date.today()}, species=self.object.species)
         ctx['weights'] = list(self.object.weights.order_by('date').all())
         from .alerts import patient_alerts
         ctx['alerts'] = patient_alerts(self.object, list(ctx['vaccines']), ctx['weights'], ctx['invoices'], date.today())
@@ -571,7 +571,7 @@ def weight_add(request, patient_pk):
         Patient, pk=patient_pk, client__organization=request.organization
     )
     if request.method == 'POST':
-        form = WeightForm(request.POST)
+        form = WeightForm(request.POST, species=patient.species)
         if form.is_valid():
             record = form.save(commit=False)
             record.patient = patient

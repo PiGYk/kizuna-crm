@@ -2,6 +2,8 @@ import re
 
 from django import forms
 from django.contrib.auth import get_user_model
+
+from apps.utils.chysla import bez_nuliv
 from .models import (
     Client, Patient, Visit, Vaccine, PatientAnalysis, WeightRecord,
     VisitTemplate, Prescription, PatientDocument, Hospitalization,
@@ -207,7 +209,19 @@ class AnalysisForm(forms.ModelForm):
         _apply_field_class(self)
 
 
+# Важче за це тварина такого виду майже не буває: 42 чи 930 у полі кілограмів — це вписані грами (28.12.2026: морська свинка
+# «930 кг»). Не заборона, а питання «Точно 930 кг?»; межі із запасом, щоб свинка на 1 кг чи курка на 3 кг проходили мовчки.
+WEIGHT_ASK_KG = {
+    'dog': 100, 'cat': 15, 'rabbit': 10, 'other': 10,
+    'bird': 5, 'turtle': 5, 'reptile': 5, 'fish': 5,
+    'ferret': 3, 'guinea_pig': 2, 'chinchilla': 2, 'hedgehog': 2, 'rat': 1, 'hamster': 0.5,
+}
+
+
 class WeightForm(forms.ModelForm):
+    # Вага, на яку людина відповіла «Так, 930 кг»: підтвердження діє лише для цього самого числа
+    confirmed = forms.DecimalField(required=False, widget=forms.HiddenInput)
+
     class Meta:
         model = WeightRecord
         fields = ('date', 'weight', 'notes')
@@ -216,10 +230,21 @@ class WeightForm(forms.ModelForm):
             'weight': forms.NumberInput(attrs={'min': '0.001'}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, species=None, **kwargs):
         super().__init__(*args, **kwargs)
         _apply_field_class(self)
         self.fields['notes'].required = False
+        self.ask_kg = WEIGHT_ASK_KG.get(species)
+        if self.ask_kg:
+            self.fields['weight'].widget.attrs['data-ask-kg'] = self.ask_kg
+
+    def clean(self):
+        # Питає сторінка (patient_detail.html, #weight-ask); сюди непідтверджене доходить лише з давно відкритої вкладки
+        data = super().clean()
+        kg = data.get('weight')
+        if kg and self.ask_kg and kg > self.ask_kg and data.get('confirmed') != kg:
+            self.add_error('weight', f'точно {bez_nuliv(kg)} кг? Впишіть її ще раз.')
+        return data
 
 
 class PrescriptionForm(forms.ModelForm):

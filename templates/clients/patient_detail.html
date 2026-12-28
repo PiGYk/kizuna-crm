@@ -199,6 +199,7 @@
       <div id="weight-form" class="hidden pt-3 border-t border-gray-100 mt-3">
         <form method="post" action="{% url 'clients:weight_add' patient.pk %}">
           {% csrf_token %}
+          {{ weight_form.confirmed }}
           <div class="space-y-2">
             <div class="grid grid-cols-1 gap-2">
               <div>
@@ -672,6 +673,17 @@
 </div>
 
 {% include 'clients/partials/quick_visit_modal.html' %}
+
+{# «Точно 930 кг?» — вага, незвична для виду; відкриває скрипт унизу сторінки #}
+<style>#weight-ask::backdrop { background: rgba(0, 0, 0, .5); }</style>
+<dialog id="weight-ask" aria-labelledby="weight-ask-q" style="width: calc(100% - 2rem)"
+        class="max-w-sm rounded-xl bg-white p-5 shadow-xl">
+  <h2 id="weight-ask-q" tabindex="-1" class="text-lg font-bold text-brand-dark focus:outline-none"></h2>
+  <div class="mt-4 grid grid-cols-2 gap-2">
+    <button type="button" class="min-h-[44px] rounded-lg bg-brand-gold px-3 text-sm font-semibold text-brand-dark hover:brightness-95"></button>
+    <button type="button" class="min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-brand-dark hover:border-gray-400"></button>
+  </div>
+</dialog>
 {% endblock %}
 
 {% block extra_scripts %}
@@ -733,5 +745,48 @@
 <script>
 // тривога ваги рахується на сервері і стоїть у смузі тривог під шапкою (apps/clients/alerts.py)
 
+// Вага, незвична для виду, — це майже завжди вписані грами, тому спершу питаємо. Межу дає сервер (WEIGHT_ASK_KG,
+// apps/clients/forms.py) і нею ж перевіряє сам. Вікно — окремий крок історії: «назад» на телефоні закриває його, а не картку.
+(function () {
+  const form = document.querySelector('#weight-form form'), field = form.elements.weight;
+  const ask = document.getElementById('weight-ask'), title = ask.querySelector('h2'), [no, yes] = ask.querySelectorAll('button');
+  const num = v => v.toLocaleString('uk', { maximumFractionDigits: 3, useGrouping: false });
+  let kg, grams, answer, shownAt, pushed;
+
+  form.addEventListener('submit', e => {
+    kg = field.valueAsNumber;
+    if (!(kg > Number(field.dataset.askKg)) || Number(form.elements.confirmed.value) === kg) return;
+    e.preventDefault();
+    grams = Number.isInteger(kg) && kg >= 5;   // «930» — грами; «8,5» — загублена кома, переводити нічого
+    title.textContent = `Точно ${num(kg)} кг?`;
+    no.textContent = grams ? `Ні, ${num(kg)} г` : 'Ні, виправити';
+    yes.textContent = `Так, ${num(kg)} кг`;
+    answer = null;
+    shownAt = Date.now();
+    history.pushState(null, '');
+    pushed = true;
+    ask.showModal();
+    title.focus();   // не на кнопці: інакше другий Enter поспіль відповів би за людину
+  });
+
+  ask.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    // другий клік подвійного «Зберегти» — ще не відповідь, а другий клік по відповіді — вже зайвий
+    if (!btn || answer || Date.now() - shownAt < 400) return;
+    answer = btn;
+    history.back();
+  });
+  window.addEventListener('popstate', () => {
+    pushed = false;
+    if (!ask.open) return;
+    ask.close();
+    if (answer === yes) form.elements.confirmed.value = kg;
+    else if (answer === no && grams) field.value = kg / 1000;
+    else { field.focus(); field.select(); return; }
+    form.requestSubmit();
+  });
+  // Esc і «назад» Android закривають вікно самі — лишається прибрати його крок історії
+  ask.addEventListener('close', () => { if (pushed && !answer) history.back(); });
+})();
 </script>
 {% endblock %}
