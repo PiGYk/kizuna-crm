@@ -86,6 +86,7 @@
     </div>
 
     <!-- Footer links -->
+    <form id="vyity" method="post" action="/logout/">{% csrf_token %}</form>
     <div class="text-center text-sm text-gray-500 space-y-2">
       <p>
         Є питання?
@@ -96,7 +97,7 @@
       <p>
         <a href="/#pricing" class="text-gray-600 hover:text-gray-400">Детальніше про тарифи</a>
         <span class="mx-2 text-gray-700">·</span>
-        <a href="/logout/" class="text-gray-600 hover:text-gray-400">Вийти з акаунту</a>
+        <button type="submit" form="vyity" class="text-gray-600 hover:text-gray-400">Вийти з акаунту</button>
         <span class="mx-2 text-gray-700">·</span>
         <a href="/offer/" class="text-gray-600 hover:text-gray-400">Публічна оферта</a>
       </p>

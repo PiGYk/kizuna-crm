@@ -237,7 +237,8 @@
     {% if user.role == 'admin' %}
     <a href="{% url 'carddav_setup' %}" class="block text-xs text-white/50 hover:text-brand-gold mb-2 transition-colors">📱 Контакти на телефон</a>
     {% endif %}
-    <a href="{% url 'accounts:logout' %}" class="text-xs text-white/50 hover:text-red-400 transition-colors">Вийти</a>
+    {# Вихід — лише POST: Django 5 на посилання відповідає 405 (кнопка не працювала з 12.12 по 28.12.2026) #}
+    <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="text-xs text-white/50 hover:text-red-400 transition-colors">Вийти</button></form>
   </div>
 </aside>
 

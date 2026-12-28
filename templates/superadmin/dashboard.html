@@ -17,7 +17,7 @@
       <span class="text-brand-gold font-bold text-lg">Kizuna CRM</span>
       <span class="text-gray-400 text-sm">/ Суперадмін</span>
     </div>
-    <a href="/logout/" class="text-gray-400 hover:text-white text-sm">Вийти</a>
+    <form method="post" action="/logout/">{% csrf_token %}<button type="submit" class="text-gray-400 hover:text-white text-sm">Вийти</button></form>
   </header>
 
   <main class="max-w-7xl mx-auto px-4 py-8">
