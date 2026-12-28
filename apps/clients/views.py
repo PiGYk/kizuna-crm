@@ -13,6 +13,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
 
 from apps.billing.models import Invoice
+from apps.utils.chysla import bez_nuliv
 from .forms import ClientForm, PatientForm, VisitForm, VaccineForm, AnalysisForm, WeightForm, HospitalizationForm
 from .models import Client, Patient, Visit, Vaccine, PatientAnalysis, WeightRecord, Hospitalization
 
@@ -576,7 +577,9 @@ def weight_add(request, patient_pk):
             record.patient = patient
             record.recorded_by = request.user
             record.save()
-            messages.success(request, f'Вагу {record.weight} кг записано')
+            messages.success(request, f'Вагу {bez_nuliv(record.weight)} кг записано')
+        else:
+            messages.error(request, 'Вагу не записано: ' + ' '.join(e for errs in form.errors.values() for e in errs))
     return redirect('clients:patient_detail', pk=patient_pk)
 
 
@@ -1019,7 +1022,7 @@ def weight_alert_check(request, patient_pk):
             if change_pct > 15:
                 direction = 'набрав' if current > previous else 'втратив'
                 alert = {
-                    'message': f'{patient.name} {direction} {change_pct:.1f}% ваги ({previous}→{current} кг)',
+                    'message': f'{patient.name} {direction} {change_pct:.1f}% ваги ({bez_nuliv(previous)}→{bez_nuliv(current)} кг)',
                     'severity': 'warning' if change_pct < 25 else 'danger',
                 }
     return JsonResponse({'alert': alert})

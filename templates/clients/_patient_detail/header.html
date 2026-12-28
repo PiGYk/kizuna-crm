@@ -42,7 +42,7 @@
           <span>{{ patient.get_species_display }}{% if patient.breed %}, {{ patient.breed }}{% endif %}</span>
           {% if patient.sex != 'unknown' or patient.is_neutered %}<span aria-hidden="true">·</span><span>{% if patient.sex != 'unknown' %}{{ patient.get_sex_display|lower }}{% endif %}{% if patient.is_neutered %}{% if patient.sex != 'unknown' %}, {% endif %}стерил.{% endif %}</span>{% endif %}
           {% if patient.age or patient.date_of_birth %}<span aria-hidden="true">·</span><span>{{ patient.age_display }}</span>{% endif %}
-          {% if weights %}{% with lw=weights|last %}<span aria-hidden="true">·</span><button type="button" onclick="openSection('weight')" class="underline decoration-gray-300 underline-offset-2 hover:decoration-brand-gold">{{ lw.weight|floatformat:"-2" }} кг</button>{% endwith %}{% endif %}
+          {% if weights %}{% with lw=weights|last %}<span aria-hidden="true">·</span><button type="button" onclick="openSection('weight')" class="underline decoration-gray-300 underline-offset-2 hover:decoration-brand-gold">{{ lw.weight|bez_nuliv }} кг</button>{% endwith %}{% endif %}
           {% if patient.color %}<span aria-hidden="true">·</span><span>{{ patient.color }}</span>{% endif %}
           {% if patient.microchip %}<span aria-hidden="true">·</span><span class="font-mono text-xs leading-5" title="Мікрочіп">чип {{ patient.microchip }}</span>{% endif %}
         </p>

@@ -13,7 +13,10 @@ from django import template
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
 
+from apps.utils.chysla import bez_nuliv
+
 register = template.Library()
+register.filter('bez_nuliv', bez_nuliv)
 
 # Те, що реально ставить редактор прийому (Quill): абзаци, списки, наголоси.
 ALLOWED = {

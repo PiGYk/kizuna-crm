@@ -37,6 +37,7 @@ class WeightAlertTest(SimpleTestCase):
         self.assertEqual(weight_alert(w(4.0, 4.8))['level'], 'warning')    # 20%
         self.assertEqual(weight_alert(w(4.0, 3.0))['level'], 'danger')     # −25%
         self.assertIn('4 → 3 кг', weight_alert(w(4.0, 3.0))['text'])
+        self.assertIn('−20% (0,045 → 0,036 кг)', weight_alert(w('0.045', '0.036'))['text'])
 
 
 class InvoiceAlertTest(SimpleTestCase):
@@ -45,4 +46,5 @@ class InvoiceAlertTest(SimpleTestCase):
         a = invoice_alert(invs)
         self.assertEqual(a['pk'], 2)
         self.assertIn('250,5', a['text'])
+        self.assertIn('123456,78 ₴', invoice_alert([NS(pk=3, status='draft', total=Decimal('123456.78'))])['text'])
         self.assertIsNone(invoice_alert(invs[:1]))

@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 
 from django.db import models
 from django.conf import settings
@@ -6,6 +7,7 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
 from apps.clinic.managers import OrgManager, RelatedOrgManager
 from apps.clinic.uploads import patient_photo_path, analysis_image_path, ultrasound_image_path
+from apps.utils.chysla import bez_nuliv
 
 _BARE_AGE = re.compile(r'^\d{1,2}(?:[.,]\d{1,2})?$')
 
@@ -529,7 +531,8 @@ class Hospitalization(models.Model):
 class WeightRecord(models.Model):
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name='weights', verbose_name='Пацієнт')
     date = models.DateField('Дата зважування')
-    weight = models.DecimalField('Вага (кг)', max_digits=6, decimal_places=2)
+    # До грама (№1116): хвилястий папуга важить 42 г, крок 10 г — чверть його ваги, а за вагою рахують дози.
+    weight = models.DecimalField('Вага (кг)', max_digits=7, decimal_places=3, validators=[MinValueValidator(Decimal('0.001'))])
     notes = models.CharField('Нотатки', max_length=200, blank=True)
     recorded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -547,7 +550,7 @@ class WeightRecord(models.Model):
         ordering = ('date',)
 
     def __str__(self):
-        return f"{self.patient.name} — {self.weight} кг ({self.date:%d.%m.%Y})"
+        return f"{self.patient.name} — {bez_nuliv(self.weight)} кг ({self.date:%d.%m.%Y})"
 
 
 class UltrasoundReport(models.Model):

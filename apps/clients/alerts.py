@@ -7,6 +7,8 @@ docs/patient-card/OCINKA-2026-10-31.md). Чисті функції: правил
 малюємо."""
 from datetime import timedelta
 
+from apps.utils.chysla import bez_nuliv
+
 SOON_DAYS = 30
 _ORDER = {'danger': 0, 'warning': 1, 'info': 2}
 
@@ -31,10 +33,6 @@ def vaccine_alerts(vaccines, today, soon_days=SOON_DAYS):
     return out
 
 
-def _kg(x):
-    return format(float(x), 'g').replace('.', ',')
-
-
 def weight_alert(weights):
     """weights — за датою від старих до нових. Ті самі пороги, що й /weight-alert/."""
     if len(weights) < 2:
@@ -47,7 +45,7 @@ def weight_alert(weights):
         return None
     sign = '+' if cur > prev else '−'
     return {'level': 'warning' if pct < 25 else 'danger',
-            'text': f'Вага {sign}{pct:.0f}% ({_kg(prev)} → {_kg(cur)} кг)'}
+            'text': f'Вага {sign}{pct:.0f}% ({bez_nuliv(prev)} → {bez_nuliv(cur)} кг)'}
 
 
 def invoice_alert(invoices):
@@ -55,7 +53,7 @@ def invoice_alert(invoices):
     if not drafts:
         return None
     total = sum((i.total or 0) for i in drafts)
-    return {'level': 'warning', 'text': f'Неоплачені рахунки: {len(drafts)} на {_kg(total)} ₴',
+    return {'level': 'warning', 'text': f'Неоплачені рахунки: {len(drafts)} на {bez_nuliv(total)} ₴',
             'pk': drafts[0].pk}
 
 

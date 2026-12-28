@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load clinic_html %}
+{% load clinic_html l10n %}
 
 {% block title %}{{ patient.name }} — Kizuna CRM{% endblock %}
 
@@ -155,7 +155,7 @@
       <div>
         <button type="button" onclick="toggleSection(this)" aria-expanded="true" data-section="weight" class="w-full flex items-center justify-between text-left py-2 min-h-[48px]">
           <h3 class="text-sm font-semibold text-brand-dark">Вага
-            {% if weights %}{% with last=weights|last %}<span class="text-xs text-gray-500 font-normal ml-1">{{ last.weight }} кг · {{ last.date|date:"d.m.y" }}</span>{% endwith %}
+            {% if weights %}{% with last=weights|last %}<span class="text-xs text-gray-500 font-normal ml-1">{{ last.weight|bez_nuliv }} кг · {{ last.date|date:"d.m.y" }}</span>{% endwith %}
             {% else %}<span class="text-xs text-gray-500 font-normal ml-1">(0)</span>{% endif %}
           </h3>
           <span class="w-8 h-8 -mr-1 flex items-center justify-center shrink-0">
@@ -171,7 +171,7 @@
       {% if weights %}
         {% with last=weights|last %}
         <div class="flex items-baseline gap-1 mb-3">
-          <span class="text-2xl font-bold text-brand-dark">{{ last.weight }}</span>
+          <span class="text-2xl font-bold text-brand-dark">{{ last.weight|bez_nuliv }}</span>
           <span class="text-sm text-gray-500">кг</span>
           <span class="text-xs text-gray-500 ml-1">{{ last.date|date:"d.m.Y" }}</span>
         </div>
@@ -182,9 +182,9 @@
         {% if weights|length > 1 %}<div class="mt-3 space-y-1 max-h-36 overflow-y-auto">
           {% for w in weights reversed %}
           <div class="flex items-center justify-between text-xs text-gray-500 group">
-            <span>{{ w.date|date:"d.m.Y" }} — <span class="font-medium text-brand-dark">{{ w.weight }} кг</span>{% if w.notes %} · {{ w.notes }}{% endif %}</span>
+            <span>{{ w.date|date:"d.m.Y" }} — <span class="font-medium text-brand-dark">{{ w.weight|bez_nuliv }} кг</span>{% if w.notes %} · {{ w.notes }}{% endif %}</span>
             <form method="post" action="{% url 'clients:weight_delete' w.pk %}" class="opacity-100 xl:opacity-0 xl:group-hover:opacity-100 shrink-0"
-                  onsubmit="return confirm('Видалити зважування {{ w.date|date:"d.m.Y" }} — {{ w.weight }} кг?')">
+                  onsubmit="return confirm('Видалити зважування {{ w.date|date:"d.m.Y" }} — {{ w.weight|bez_nuliv }} кг?')">
               {% csrf_token %}
               <button type="submit" aria-label="Видалити зважування"
                 class="w-11 h-11 -my-3 md:w-7 md:h-7 md:my-0 flex items-center justify-center text-red-400 hover:text-red-600">✕</button>
@@ -680,9 +680,12 @@
 <script>
 (function() {
   const labels = [{% for w in weights %}"{{ w.date|date:'d.m' }}"{% if not forloop.last %},{% endif %}{% endfor %}];
-  const data   = [{% for w in weights %}{{ w.weight }}{% if not forloop.last %},{% endif %}{% endfor %}];
+  const data   = [{% for w in weights %}{{ w.weight|unlocalize }}{% if not forloop.last %},{% endif %}{% endfor %}];
   const min = Math.min(...data);
   const max = Math.max(...data);
+  // запас над і під лінією — до 0,5 кг, але не більше 15% ваги: інакше в папуги 42 г лінія лежить на дні шкали
+  const pad = Math.min(0.5, max * 0.15);
+  const kg = v => v.toLocaleString('uk', { maximumFractionDigits: 3 }) + ' кг';
   const ctx = document.getElementById('weightChart');
   if (!ctx) return;
   new Chart(ctx, {
@@ -705,7 +708,7 @@
       responsive: true,
       plugins: {
         legend: { display: false },
-        tooltip: { callbacks: { label: ctx => ctx.parsed.y + ' кг' } }
+        tooltip: { callbacks: { label: ctx => kg(ctx.parsed.y) } }
       },
       scales: {
         x: {
@@ -713,9 +716,9 @@
           ticks: { font: { size: 11 }, color: '#9ca3af' }
         },
         y: {
-          min: Math.max(0, min - 0.5),
-          max: max + 0.5,
-          ticks: { font: { size: 11 }, color: '#9ca3af', callback: v => v + ' кг' },
+          suggestedMin: Math.max(0, min - pad),
+          suggestedMax: max + pad,
+          ticks: { font: { size: 11 }, color: '#9ca3af', callback: v => kg(v) },
           grid: { color: '#f3f4f6' }
         }
       }

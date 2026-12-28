@@ -213,6 +213,7 @@ class WeightForm(forms.ModelForm):
         fields = ('date', 'weight', 'notes')
         widgets = {
             'date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'weight': forms.NumberInput(attrs={'min': '0.001'}),
         }
 
     def __init__(self, *args, **kwargs):
