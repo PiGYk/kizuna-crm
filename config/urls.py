@@ -211,6 +211,7 @@ urlpatterns = [
     path('.well-known/carddav', carddav_well_known),
     path('api/public/', include('apps.appointments.urls_public')),
     path('api/public/', include('apps.services.urls_public')),
+    path('api/chornomur/chat/', include('apps.tg.urls_chornomur')),
     path('media/<path:path>', serve_media, name='serve_media'),
     path('health/', lambda r: HttpResponse('ok')),
     path('robots.txt', robots_txt),

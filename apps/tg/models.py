@@ -189,6 +189,30 @@ class QuickReplyPrompt(models.Model):
         verbose_name_plural = 'Запити швидкої відповіді'
 
 
+class MitkaVidpravky(models.Model):
+    """Мітка (znak) відправки з «Чату Kizuna» в Чорномурі: повтор із тією самою міткою не шле клієнту вдруге.
+
+    Зв'язків із чатом і повідомленням навмисно нема, лише номери: їх можуть стерти, а мітка має лишитись."""
+    class Stan(models.TextChoices):
+        IDE = 'ide', 'Надсилається'
+        OK = 'ok', 'Надіслано'
+        NEVIDOMO = 'nevidomo', 'Невідомо, чи дійшло'
+
+    znak = models.CharField(max_length=64, unique=True)
+    vidbytok = models.CharField(max_length=64)  # SHA-256 того, що слали: та сама мітка з іншим вмістом — помилка
+    stan = models.CharField(max_length=10, choices=Stan.choices, default=Stan.IDE)
+    chat_pk = models.BigIntegerField()
+    msg_pk = models.BigIntegerField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = 'Мітка відправки з Чорномура'
+        verbose_name_plural = 'Мітки відправок із Чорномура'
+
+    def __str__(self):
+        return f'{self.znak} — {self.get_stan_display()}'
+
+
 class Broadcast(models.Model):
     class Status(models.TextChoices):
         DRAFT = 'draft', 'Чернетка'

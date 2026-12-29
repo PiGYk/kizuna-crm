@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 from celery.schedules import crontab
-from decouple import config
+from decouple import Csv, config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -252,6 +252,11 @@ CELERY_BEAT_SCHEDULE = {
 TRIAL_EMAILS_ENABLED = config('TRIAL_EMAILS_ENABLED', default=False, cast=bool)
 
 TELEGRAM_BOT_TOKEN = config('TELEGRAM_BOT_TOKEN', default='')
+
+# «Чат Kizuna» в апці Чорномур (apps/tg/chornomur_api.py): SHA-256 ключа (самого ключа CRM не знає) і адреси, з яких
+# пускаємо, через кому. Чогось із двох нема — API закрито.
+CHORNOMUR_CHAT_KEY_SHA256 = config('CHORNOMUR_CHAT_KEY_SHA256', default='').strip().lower()
+CHORNOMUR_CHAT_ADRESY = config('CHORNOMUR_CHAT_ADRESY', default='', cast=Csv())
 
 # Автодіалог з незареєстрованими в Telegram.
 # Детермінований сценарій працює завжди; LLM-шар (жива відповідь на вільний

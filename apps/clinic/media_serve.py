@@ -59,6 +59,25 @@ def _legacy_owner_pk(path):
     return None
 
 
+def vidpovid_failom(path):
+    """Відповідь «nginx, віддай цей файл» з теки media. Чи можна його цій людині — перевіряє той, хто кличе."""
+    response = HttpResponse(status=200)
+    # quote(): percent-encode шлях (кирилиця/не-ASCII) — інакше Django загортає
+    # заголовок X-Accel-Redirect у RFC2047 (=?utf-8?b?...?=), а nginx це не
+    # розкодовує і віддає 404, хоча файл фізично існує.
+    response['X-Accel-Redirect'] = f'/x-media/{quote(path)}'
+    # Видаляємо CT — порожній рядок змушує nginx відправляти text/html для mp4.
+    # Без хедера nginx сам визначить Content-Type через mime.types.
+    del response['Content-Type']
+    disp, ctype = _yak_viddaty(path)
+    if disp:
+        response['Content-Disposition'] = disp
+    if ctype:
+        response['Content-Type'] = ctype
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
 @login_required
 def serve_media(request, path):
     """
@@ -108,18 +127,4 @@ def serve_media(request, path):
             )
             raise Http404
 
-    response = HttpResponse(status=200)
-    # quote(): percent-encode шлях (кирилиця/не-ASCII) — інакше Django загортає
-    # заголовок X-Accel-Redirect у RFC2047 (=?utf-8?b?...?=), а nginx це не
-    # розкодовує і віддає 404, хоча файл фізично існує.
-    response['X-Accel-Redirect'] = f'/x-media/{quote(safe_path)}'
-    # Видаляємо CT — порожній рядок змушує nginx відправляти text/html для mp4.
-    # Без хедера nginx сам визначить Content-Type через mime.types.
-    del response['Content-Type']
-    disp, ctype = _yak_viddaty(safe_path)
-    if disp:
-        response['Content-Disposition'] = disp
-    if ctype:
-        response['Content-Type'] = ctype
-    response['X-Content-Type-Options'] = 'nosniff'
-    return response
+    return vidpovid_failom(safe_path)

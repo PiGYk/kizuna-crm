@@ -21,6 +21,7 @@ from django.views.decorators.http import require_POST
 
 from django.db import transaction
 
+from . import lystuvannia
 from .models import TelegramChat, TelegramMessage, QuickReplyPrompt
 from .utils import is_mobile
 
@@ -1934,8 +1935,7 @@ def chat_detail(request, pk):
         )
     )
     chat = get_object_or_404(qs, pk=pk, organization=request.organization)
-    # позначаємо прочитаними
-    chat.messages.filter(direction='in', is_read=False).update(is_read=True)
+    lystuvannia.prochytano(chat)
 
     # Меню «надіслати документ» — лише рахунки, які ця людина може відкрити. Інакше лікар з «лише свої рахунки» бачить
     # чужі чеки клієнта, а їхні кнопки ведуть на 404 (Ревізор, №923, 27.11.2026).
@@ -1973,9 +1973,7 @@ def mark_unread(request, pk):
     непрочитане → чат виділено в списку й лічильниках, доки його не відкриють знову. Одразу до списку: відкритий чат
     сам позначає прочитаним (chat_detail і опитування з seen=1)."""
     chat = get_object_or_404(TelegramChat, pk=pk, organization=request.organization)
-    ostannie = chat.messages.filter(direction='in').order_by('-id').values_list('pk', flat=True).first()
-    if ostannie:
-        chat.messages.filter(pk=ostannie).update(is_read=False)
+    lystuvannia.neprochytane(chat)
     from django.urls import reverse
     return redirect(reverse('tg:list') + ('?m=1' if is_mobile(request) else ''))
 
@@ -2032,7 +2030,7 @@ def chat_messages(request, pk):
     # Прочитаним позначаємо, тільки якщо вкладка реально перед очима (seen=1).
     # Раніше це робив кожен poll — непрочитані «танули» від просто відкритої вкладки.
     if request.GET.get('seen') == '1':
-        chat.messages.filter(direction='in', is_read=False).update(is_read=True)
+        lystuvannia.prochytano(chat)
 
     # ── інкремент: тільки нові повідомлення ──
     if 'after_id' in request.GET:
@@ -2122,30 +2120,8 @@ def chat_list_partial(request):
 
     found_in_text = False
     if q:
-        base = (
-            Q(tg_first_name__icontains=q) |
-            Q(tg_last_name__icontains=q) |
-            Q(tg_username__icontains=q) |
-            Q(client__first_name__icontains=q) |
-            Q(client__last_name__icontains=q) |
-            Q(client__phone__icontains=q) |
-            Q(client__patients__name__icontains=q)
-        )
-        # Пошук ще й по ТЕКСТУ листування (окремим запитом, щоб зайвий JOIN
-        # не задвоював Count непрочитаних).
-        text_hits = []
-        if len(q) >= 3:
-            text_hits = list(
-                TelegramMessage.objects
-                .filter(chat__organization=org, text__icontains=q)
-                .values_list('chat_id', flat=True).distinct()[:200]
-            )
-        name_hits = set(
-            TelegramChat.objects.filter(organization=org).filter(base)
-            .values_list('pk', flat=True).distinct()
-        )
-        found_in_text = bool(set(text_hits) - name_hits)
-        chats = chats.filter(pk__in=name_hits | set(text_hits))
+        znaideni, found_in_text = lystuvannia.znaity_chaty(org, q)
+        chats = chats.filter(pk__in=znaideni)
 
     chats = chats.annotate(
         unread_count_ann=Count(
@@ -2199,102 +2175,15 @@ def send_message(request, pk):
     chat = get_object_or_404(
         TelegramChat, pk=pk, organization=request.organization
     )
-    mobile = is_mobile(request)
-    text = request.POST.get('text', '').strip()
-    media = request.FILES.get('media')
-
-    def _fail(message, status=422):
-        response = HttpResponse(status=status)
-        response['HX-Trigger'] = json.dumps({'tg-send-failed': {'message': message}})
-        return response
-
-    if not text and not media:
-        return _fail('Порожнє повідомлення', status=400)
-
-    if media:
-        is_photo_like = (media.content_type or '').startswith('image/')
-        cap = MAX_PHOTO_BYTES if is_photo_like else MAX_FILE_BYTES
-        if media.size > cap:
-            return _fail(
-                'Файл завеликий: {:.1f} МБ, ліміт Telegram — {} МБ.'.format(
-                    media.size / 1048576, cap // 1048576,
-                )
-            )
-
-    msg = TelegramMessage(
-        chat=chat,
-        direction=TelegramMessage.Direction.OUT,
-        is_read=True,
-        sent_by=request.user,
-        text=text,
-    )
-
-    # Відповідь на обране повідомлення — лише з цього ж чату і лише на підтверджене Telegram.
-    # Оригінал устигли видалити — повідомлення йде звичайним, як і в самому Telegram.
-    reply_tg_id = None
-    reply_pk = (request.POST.get('reply_to') or '').strip()
-    if reply_pk.isdigit():
-        target = chat.messages.filter(pk=int(reply_pk), tg_message_id__isnull=False).first()
-        if target:
-            reply_tg_id = target.tg_message_id
-            msg.reply_to = target
-            msg.reply_quote = {
-                'ours': target.direction == TelegramMessage.Direction.OUT,
-                'text': target.quote_text,
-            }
-
-    if media:
-        file_bytes = media.read()
-        filename = media.name
-        content_type = media.content_type or ''
-        is_image = content_type.startswith('image/') or filename.lower().endswith(
-            ('.jpg', '.jpeg', '.png', '.gif', '.webp')
-        )
-        is_video = content_type.startswith('video/') or filename.lower().endswith(
-            ('.mp4', '.mov', '.avi', '.mkv', '.webm', '.3gp', '.m4v')
-        )
-
-        if is_image:
-            result = _send_tg_photo_upload(
-                chat.tg_user_id, file_bytes, filename, caption=text, org=chat.organization,
-                reply_to_message_id=reply_tg_id,
-            )
-            msg.media_type = 'photo'
-        elif is_video:
-            result = _send_tg_video_upload(
-                chat.tg_user_id, file_bytes, filename, caption=text, org=chat.organization,
-                reply_to_message_id=reply_tg_id,
-            )
-            msg.media_type = 'video'
-            msg.media_filename = filename
-        else:
-            result = _send_tg_document_upload(
-                chat.tg_user_id, file_bytes, filename, content_type=content_type,
-                caption=text, org=chat.organization, reply_to_message_id=reply_tg_id,
-            )
-            msg.media_type = 'document'
-            msg.media_filename = filename
-
-        msg.tg_message_id = result.get('result', {}).get('message_id')
-        msg.media_file.save(filename, ContentFile(file_bytes), save=False)
-    else:
-        # _esc: без екранування текст із '<' («температура <39») Telegram відхиляє.
-        result = _send_tg(chat.tg_user_id, _esc(text), org=chat.organization, reply_to_message_id=reply_tg_id)
-        msg.tg_message_id = result.get('result', {}).get('message_id')
-
-    # TG помилка (юзер заблокував бота, чат недоступний тощо) — не зберігаємо як OUT.
-    if not result.get('ok'):
-        err = (result.get('description') or 'невідома помилка Telegram')[:200]
-        logger.warning('send_message: TG error for chat %s: %s', chat.pk, result)
-        return _fail(f'Telegram: {err}')
-
-    msg.save()
-    chat.last_message_at = timezone.now()
-    chat.save(update_fields=['last_message_at'])
+    try:
+        msg = lystuvannia.nadislaty(chat, request.user, request.POST.get('text'), request.FILES.get('media'),
+                                    request.POST.get('reply_to'))
+    except lystuvannia.Vidmova as v:
+        return _tg_msg_fail(v.tekst, v.status)
 
     prev = chat.messages.filter(id__lt=msg.id).order_by('-id').first()
     _mark_day_dividers([msg], prev.created_at if prev else None)
-    return render(request, _items_template(mobile), {'chat': chat, 'messages': [msg]})
+    return render(request, _items_template(is_mobile(request)), {'chat': chat, 'messages': [msg]})
 
 
 def _tg_msg_fail(message, status=422):
@@ -2312,34 +2201,11 @@ def edit_message(request, pk):
     msg = get_object_or_404(
         TelegramMessage, pk=pk, chat__organization=request.organization
     )
-    mobile = is_mobile(request)
-    if msg.direction != TelegramMessage.Direction.OUT:
-        return _tg_msg_fail('Редагувати можна лише наші повідомлення')
-    if not msg.tg_message_id:
-        return _tg_msg_fail('Повідомлення не підтверджене Telegram — нема що редагувати')
-    new_text = request.POST.get('text', '').strip()
-    if not new_text:
-        return _tg_msg_fail('Порожній текст. Щоб прибрати повідомлення — видаліть його')
-
-    if msg.media_type:
-        result = _edit_tg_caption(
-            msg.chat.tg_user_id, msg.tg_message_id, _esc(new_text), org=msg.chat.organization
-        )
-    else:
-        result = _edit_tg(
-            msg.chat.tg_user_id, msg.tg_message_id, _esc(new_text), org=msg.chat.organization
-        )
-
-    if not result.get('ok'):
-        err = (result.get('description') or 'невідома помилка Telegram')
-        # той самий текст — Telegram відмовляє 'message is not modified', це не помилка
-        if 'not modified' not in err.lower():
-            logger.warning('edit_message: TG error msg %s: %s', msg.pk, result)
-            return _tg_msg_fail(f'Telegram: {err[:200]}')
-
-    msg.text = new_text
-    msg.save(update_fields=['text'])
-    return render(request, _items_template(mobile), {'chat': msg.chat, 'messages': [msg]})
+    try:
+        lystuvannia.redahuvaty(msg, request.POST.get('text'))
+    except lystuvannia.Vidmova as v:
+        return _tg_msg_fail(v.tekst, v.status)
+    return render(request, _items_template(is_mobile(request)), {'chat': msg.chat, 'messages': [msg]})
 
 
 @login_required
@@ -2351,21 +2217,10 @@ def delete_message(request, pk):
     msg = get_object_or_404(
         TelegramMessage, pk=pk, chat__organization=request.organization
     )
-    if msg.direction != TelegramMessage.Direction.OUT:
-        return _tg_msg_fail('Видаляти можна лише наші повідомлення')
-
-    crm_only = request.POST.get('crm_only') == '1'
-    if msg.tg_message_id and not crm_only:
-        result = _delete_tg(msg.chat.tg_user_id, msg.tg_message_id, org=msg.chat.organization)
-        if not result.get('ok'):
-            err = (result.get('description') or 'невідома помилка Telegram')
-            logger.warning('delete_message: TG error msg %s: %s', msg.pk, result)
-            # 409 → фронт запропонує «прибрати лише з CRM»
-            return _tg_msg_fail(
-                f'Telegram не дає видалити ({err[:120]}). Прибрати лише з CRM?', status=409
-            )
-
-    msg.delete()
+    try:
+        lystuvannia.vydalyty(msg, lyshe_crm=request.POST.get('crm_only') == '1')
+    except lystuvannia.Vidmova as v:
+        return _tg_msg_fail(v.tekst, v.status)  # 409 → фронт запропонує «прибрати лише з CRM»
     return HttpResponse('')  # порожньо → htmx прибирає бульбашку
 
 
