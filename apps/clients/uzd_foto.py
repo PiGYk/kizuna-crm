@@ -16,9 +16,11 @@ MAX_STORONA = 1600            # px по довшій стороні — доси
 MAX_BAIT = 25 * 1024 * 1024   # більше nginx однаково не пропустить (client_max_body_size 20M)
 MAX_ZA_RAZ = 20               # знімків за одне збереження
 MAX_NA_PROTOKOL = 30          # знімків на протокол: PDF збирається одразу в запиті, а Telegram бере документ до 50 МБ
-# Не-JPEG Pillow розпаковує цілком: PNG 13000×13000 на 0,5 МБ з'їдав 1,3 ГБ пам'яті (Ревізор 04.12).
-# JPEG не чіпаємо — draft() декодує його одразу зменшеним.
+# Не-JPEG Pillow розпаковує цілком: PNG 13000×13000 на 0,5 МБ з'їдав 1,3 ГБ пам'яті (Ревізор 04.12). Прогресивний JPEG теж
+# тримає в пам'яті весь кадр: 13000×13000 на 2 МБ — 1 ГБ (Ревізор 29.12). Звичайний JPEG draft() декодує одразу зменшеним, але
+# його можна скласти так, що й він потребує всього кадру, — тому межа є і тут: найбільші фото з телефонів мають 108 Мпкс.
 MAX_PIKSELIV = 40_000_000
+MAX_PIKSELIV_JPEG = 110_000_000
 VIDKRYVATY = ('JPEG', 'PNG', 'WEBP', 'BMP', 'GIF', 'TIFF')  # інші розбірники Pillow файл навіть не бачать; MPO — через JPEG
 FORMATY = {'JPEG', 'MPO', 'PNG', 'WEBP', 'BMP', 'GIF', 'TIFF'}
 
@@ -35,7 +37,8 @@ def pryvesty(fail):
         img = Image.open(fail, formats=VIDKRYVATY)
         if img.format not in FORMATY:
             raise FotoPomylka('це не фото (потрібен JPG, PNG, WEBP або BMP)')
-        if img.format not in ('JPEG', 'MPO') and img.width * img.height > MAX_PIKSELIV:
+        tsilkom = img.format not in ('JPEG', 'MPO') or img.info.get('progressive')
+        if img.width * img.height > (MAX_PIKSELIV if tsilkom else MAX_PIKSELIV_JPEG):
             raise FotoPomylka('завелике зображення')
         img.draft('RGB', (MAX_STORONA, MAX_STORONA))  # JPEG декодується одразу зменшеним
         img = ImageOps.exif_transpose(img)

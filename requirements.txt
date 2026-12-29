@@ -4,7 +4,7 @@ django-htmx
 whitenoise
 python-decouple
 openpyxl
-Pillow==12.3.0
+Pillow==13.0.0
 WeasyPrint==69.0
 gunicorn
 requests

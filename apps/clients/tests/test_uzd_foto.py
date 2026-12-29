@@ -1,4 +1,5 @@
 """Знімки УЗД: що лишається від файлу людини після uzd_foto.pryvesty (Олег 04.12.2026)."""
+import gc
 import io
 import tempfile
 from pathlib import Path
@@ -19,6 +20,17 @@ def _fail(img, fmt='JPEG', name='foto.jpg', **save_kw):
     buf = io.BytesIO()
     img.save(buf, fmt, **save_kw)
     return SimpleUploadedFile(name, buf.getvalue())
+
+
+def jpeg_bez_vtrat(w, h):
+    """Справжній JPEG без втрат (SOF3), суцільно сірий: libjpeg розпаковує його лише в повний розмір, скільки не проси менше."""
+    def shmatok(mitka, vmist):
+        return bytes([0xFF, mitka]) + (len(vmist) + 2).to_bytes(2, 'big') + vmist
+    dovzhyny = bytes([0, 0, 0, 0, 17] + [0] * 11)  # 17 кодів Гаффмана, усі по 5 бітів
+    kadr = b'\x08' + h.to_bytes(2, 'big') + w.to_bytes(2, 'big') + b'\x01\x01\x11\x00'
+    # перший піксель — різниця -63 від 128 (код 6, далі шість нулів), решта пікселів — різниця 0 (п'ять нулів)
+    return (b'\xff\xd8' + shmatok(0xC4, b'\x00' + dovzhyny + bytes(range(17))) + shmatok(0xC3, kadr)
+            + shmatok(0xDA, b'\x01\x01\x00\x01\x00\x00') + b'\x30' + bytes(w * h * 5 // 8 + 1) + b'\xff\xd9')
 
 
 def _vidkryty(content_file):
@@ -63,6 +75,27 @@ class ZakhystTest(SimpleTestCase):
         # 7000×6000 = 42 Мпікс: однотонний PNG важить кілобайти, а розпакований у RGB — 126 МБ пам'яті
         with self.assertRaises(FotoPomylka):
             pryvesty(_fail(Image.new('1', (7000, 6000)), 'PNG', 'bomba.png'))
+
+    def test_jpeg_has_pixel_limits_too(self):
+        """Прогресивний JPEG тримає в пам'яті весь кадр — межа, як у PNG; для звичайного вона вища: фото з телефона — до 108 Мпкс."""
+        kadr = Image.new('RGB', (200, 100), 'gray')
+        with mock.patch('apps.clients.uzd_foto.MAX_PIKSELIV', 10_000):
+            with self.assertRaisesMessage(FotoPomylka, 'завелике зображення'):
+                pryvesty(_fail(kadr, progressive=True))
+            self.assertEqual(_vidkryty(pryvesty(_fail(kadr))).size, (200, 100))
+        with mock.patch('apps.clients.uzd_foto.MAX_PIKSELIV_JPEG', 10_000):
+            with self.assertRaisesMessage(FotoPomylka, 'завелике зображення'):
+                pryvesty(_fail(kadr))
+
+    def test_lossless_jpeg_does_not_break_memory(self):
+        """CVE-2026-112403: Pillow до 13.0.0 на такому файлі псує пам'ять, і процес падає разом із цим тестом."""
+        fail = SimpleUploadedFile('foto.jpg', jpeg_bez_vtrat(MAX_STORONA * 2, MAX_STORONA * 2))
+        self.assertEqual(Image.open(fail).size, (MAX_STORONA * 2, MAX_STORONA * 2))
+        try:
+            pryvesty(fail)
+        except FotoPomylka:
+            pass
+        gc.collect()
 
     def test_other_pillow_parsers_not_used(self):
         with self.assertRaises(FotoPomylka):
