@@ -5,7 +5,7 @@ whitenoise
 python-decouple
 openpyxl
 Pillow==13.0.0
-WeasyPrint==69.0
+WeasyPrint==70.0
 gunicorn
 requests
 celery[redis]>=5.3

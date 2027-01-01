@@ -1,4 +1,6 @@
 """Знімки УЗД: що лишається від файлу людини після uzd_foto.pryvesty (Олег 04.12.2026)."""
+import base64
+import contextlib
 import gc
 import io
 import tempfile
@@ -127,22 +129,18 @@ class ZakhystTest(SimpleTestCase):
         self.assertTrue(uri[0].startswith('data:image/jpeg;base64,'))
 
 
-def _zakryty(vidpovid):
-    f = vidpovid.get('file_obj') if isinstance(vidpovid, dict) else getattr(vidpovid, 'file_obj', None)
-    if f:
-        f.close()
-
-
 class PdfZamokTest(SimpleTestCase):
     """apps/utils/pdf.bezpechnyi_fetcher: PDF не читає ні диск поза статикою, ні мережу."""
 
     def test_data_allowed(self):
-        _zakryty(bezpechnyi_fetcher('data:text/plain;base64,aGk='))
+        with contextlib.closing(bezpechnyi_fetcher('data:text/plain;base64,aGk=')) as vidpovid:
+            self.assertEqual(vidpovid.read(), b'hi')
 
     def test_files_outside_static_and_network_refused(self):
         static = (Path(settings.BASE_DIR) / 'static').as_uri()
         for url in ('file:///etc/hostname', 'file:///proc/self/environ', static + '/../config/settings/base.py',
-                    'http://127.0.0.1:9/x', 'https://example.com/a.png', 'ftp://example.com/a'):
+                    'http://127.0.0.1:9/x', 'https://example.com/a.png', 'ftp://example.com/a',
+                    static.replace('file://', 'file://example.com') + '/fonts/x.woff2'):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 bezpechnyi_fetcher(url)
 
@@ -150,10 +148,26 @@ class PdfZamokTest(SimpleTestCase):
         font = next(iter(sorted((Path(settings.BASE_DIR) / 'static' / 'fonts').rglob('*.woff2'))), None)
         if font is None:
             self.skipTest('шрифтів у static/fonts нема')
-        _zakryty(bezpechnyi_fetcher(font.as_uri()))
+        with contextlib.closing(bezpechnyi_fetcher(font.as_uri())) as vidpovid:
+            self.assertEqual(vidpovid.read(), font.read_bytes())
 
     def test_attachment_from_text_not_embedded(self):
         from weasyprint import HTML
         pdf = HTML(string='<link rel="attachment" href="file:///etc/hostname"><p>x</p>',
                    url_fetcher=bezpechnyi_fetcher).write_pdf()
         self.assertNotIn(b'/EmbeddedFile', pdf)
+
+    def test_data_image_reaches_pdf(self):
+        # Зламаний замок WeasyPrint мовчки пропускає: PDF є, а логотипа й знімків УЗД нема.
+        from weasyprint import HTML
+        b = io.BytesIO()
+        Image.new('RGB', (8, 8), 'red').save(b, 'PNG')
+        uri = 'data:image/png;base64,' + base64.b64encode(b.getvalue()).decode()
+        pdf = HTML(string=f'<img src="{uri}">', url_fetcher=bezpechnyi_fetcher).write_pdf(uncompressed_pdf=True)
+        self.assertIn(b'/Subtype /Image', pdf)
+
+    def test_refused_resource_does_not_break_pdf(self):
+        from weasyprint import HTML
+        pdf = HTML(string='<img src="file:///etc/hostname"><img src="http://127.0.0.1:9/x"><p>x</p>',
+                   url_fetcher=bezpechnyi_fetcher).write_pdf()
+        self.assertTrue(pdf.startswith(b'%PDF'))
